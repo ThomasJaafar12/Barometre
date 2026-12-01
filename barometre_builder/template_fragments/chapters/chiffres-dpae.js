@@ -25,16 +25,11 @@
         const formatLevel = (value) => frNumber(value, 0);
         document.getElementById("chiffresDpaeTitle").textContent = `Déclarations préalables à l’embauche · ${scope}`;
         document.getElementById("chiffresDpaeScope").textContent = scope;
-        document.getElementById("chiffresDpaeCoverageNote").textContent = series?.coverageNote || "";
         document.getElementById("chiffresDpaeControls").hidden = modes.length < 2;
         document.getElementById("chiffresDpaeContracts").hidden = !contractModes.length;
 
-        function setPeriod(id, date) {
-          const period = document.getElementById(id);
-          period.textContent = monthLabel(date);
-          if (date) period.dateTime = date;
-          else period.removeAttribute("datetime");
-        }
+        const dpaePanel = document.getElementById("chiffresDpaeCurrentLevel")?.closest(".dpae-dashboard-panel");
+        chronoEnsureRailBadge(dpaePanel);
 
         function selectMode(key) {
           chiffresDpaeMode = key;
@@ -43,23 +38,14 @@
 
         function renderMode(mode) {
           const latest = latestByMode[mode.id];
+          chronoSyncScope("chiffresDpaeChartSvg", `${scope}:${mode.id}`);
           renderQuarterlyModeSwitch("chiffresDpaeModeSwitch", modes, mode.id, selectMode);
-          setPeriod("chiffresDpaePeriod", latest?.date);
-          setPeriod("chiffresDpaeContractsPeriod", latest?.date);
+          const contractsPeriod = document.getElementById("chiffresDpaeContractsPeriod");
+          if (contractsPeriod) {
+            contractsPeriod.textContent = monthLabel(latest?.date);
+            if (latest?.date) contractsPeriod.dateTime = latest.date;
+          }
           document.getElementById("chiffresDpaeCurrentLabel").textContent = `Nombre de DPAE · ${contractLabel(mode)}`;
-          document.getElementById("chiffresDpaeCurrentLevel").textContent = formatLevel(latest?.value);
-          renderEmploymentTrend("chiffresDpaeCurrentYoY", latest?.yearlyChange);
-          renderEmploymentTrend("chiffresDpaeCurrentMoM", latest?.monthlyChange);
-          renderSectorRanking({
-            containerId: "chiffresDpaeContractsTable", tableClass: "dpae-contract-table", labelHeader: "Contrat", showRank: false,
-            rows: contractModes.map(({ id, label }) => {
-              const point = byDate[id].get(latest?.date);
-              return { key: id, label, value: point?.value, yoy: point?.yearlyChange };
-            }),
-            valueLabel: "Nombre", formatValue: formatLevel, formatLabel: ({ label }) => label,
-            selectionLabel: ({ label }) => `Afficher les DPAE en ${label}`, selectedKey: mode.id,
-            emptyMessage: "Aucune donnée disponible par contrat.", onSelect: selectMode,
-          });
 
           const visibleModes = [mode];
           if (mode.id !== "value" && latestByMode.value) visibleModes.push(totalMode);
@@ -70,18 +56,71 @@
               const observation = byDate[id].get(date);
               point[id] = observation?.value;
               point[`${id}_yoy`] = observation?.yearlyChange;
+              point[`${id}_mom`] = observation?.monthlyChange;
             }
             return point;
           });
+
+          const kpiBlock = dpaePanel?.querySelector(".delai-kpi-block");
+          const updateChiffresDpaeRail = (pt, isHovering) => {
+            const usePt = Boolean(pt && Number.isFinite(pt[mode.id]));
+            const period = document.getElementById("chiffresDpaePeriod");
+            const activeDate = usePt ? pt.date : latest?.date;
+            const val = usePt ? pt[mode.id] : latest?.value;
+            const yoy = usePt ? pt[`${mode.id}_yoy`] : latest?.yearlyChange;
+            const mom = usePt ? pt[`${mode.id}_mom`] : latest?.monthlyChange;
+            chronoSetScrubPeriod(period, activeDate ? monthLabel(activeDate) : "—", isHovering);
+            if (period) {
+              if (activeDate) period.dateTime = activeDate;
+              else period.removeAttribute("datetime");
+            }
+            document.getElementById("chiffresDpaeCurrentLevel").textContent = formatLevel(val);
+            renderEmploymentTrend("chiffresDpaeCurrentYoY", yoy, "standard");
+            renderEmploymentTrend("chiffresDpaeCurrentMoM", mom, "standard");
+            const visiblePts = chronoSlicePoints(points, chronoGetState("chiffresDpaeChartSvg").preset, "month");
+            chronoRenderRangeGauge(kpiBlock, val, visiblePts, (p) => p[mode.id], chronoFormatCompactCount);
+          };
+          updateChiffresDpaeRail(null, false);
+
+          renderSectorRanking({
+            containerId: "chiffresDpaeContractsTable", tableClass: "dpae-contract-table", labelHeader: "Contrat", showRank: false,
+            polarity: "standard",
+            rows: contractModes.map(({ id, label }) => {
+              const point = byDate[id].get(latest?.date);
+              return { key: id, label, value: point?.value, yoy: point?.yearlyChange };
+            }),
+            valueLabel: "Nombre", formatValue: formatLevel,
+            formatLabel: ({ key, label }) => `${key === "cdi" ? "CDI" : "+30J"} · ${label}`,
+            selectionLabel: ({ label }) => `Afficher les DPAE en ${label}`, selectedKey: mode.id,
+            emptyMessage: "Aucune donnée disponible par contrat.",
+            onHover: (hoveredRow) => {
+              const reg = chronoGhostRegistry.get("chiffresDpaeChartSvg");
+              if (!reg) return;
+              if (!hoveredRow) { reg.setGhost(null); return; }
+              reg.setGhost(hoveredRow, histories[hoveredRow.key] || [], "value");
+            },
+            onSelect: selectMode,
+          });
+
+          const totalVal = latestByMode.value?.value;
+          const cdiVal = latestByMode.cdi?.value;
+          const cddVal = latestByMode.cddlong?.value;
+          chronoRenderDpaeShareBar(document.getElementById("chiffresDpaeContracts"), totalVal > 0 && cdiVal != null && cddVal != null ? [
+            { label: "CDI", pct: (cdiVal / totalVal) * 100, color: "#004B9B" },
+            { label: "CDD +30J", pct: (cddVal / totalVal) * 100, color: "#00816D" },
+          ] : null);
+
           const chartSeries = visibleModes.map((item, index) => ({
             key: item.id, label: contractLabel(item), yoyKey: `${item.id}_yoy`,
             axisLabel: "Nombre de DPAE", compactAxisLabel: "DPAE",
-            color: index ? "var(--accent-secondary)" : "var(--accent)", format: formatLevel,
+            color: index ? "#00816D" : "#004B9B", format: formatLevel,
+            pillFormat: chronoFormatCompactCount,
+            axisFormat: chronoFormatAxisCount,
             compactFormat: (value) => value >= 1e3 ? `${frNumber(value / 1e3, 0)} k` : formatLevel(value),
           }));
-          document.getElementById("chiffresDpaeLegend").replaceChildren(...(latest ? chartSeries : []).map(({ color, label }) => {
+          document.getElementById("chiffresDpaeLegend").replaceChildren(...(latest ? chartSeries : []).map(({ color, label }, idx) => {
             const chip = textElement("span", "", "legend-chip");
-            const line = textElement("i", "", "legend-line");
+            const line = textElement("i", "", `legend-line${idx ? " is-dashed" : ""}`);
             line.style.color = color;
             line.setAttribute("aria-hidden", "true");
             chip.append(line, document.createTextNode(label));
@@ -89,7 +128,11 @@
           }));
           drawQuarterlyComparisonChart({
             svgId: "chiffresDpaeChartSvg", tooltipId: "chiffresDpaeTooltip", points, scope, sharedScale: true,
-            periodLabel: monthLabel, tickInterval: Math.max(12, Math.ceil(points.length / 120) * 12),
+            periodLabel: monthLabel, periodType: "month",
+            polarity: "standard",
+            openDataUrl: CHRONO_OPEN_DATA_URLS.chiffresDpae,
+            sourceText: "Source : Urssaf · DPAE mensuelles. Les déclarations mesurent des intentions d’embauche.",
+            onHoverPoint: updateChiffresDpaeRail,
             description: latest ? "Évolution mensuelle des déclarations préalables à l’embauche"
               : "Déclarations préalables à l’embauche · données indisponibles",
             series: chartSeries,

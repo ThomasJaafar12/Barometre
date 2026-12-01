@@ -17,14 +17,34 @@ INDICATORS = (
      "definition": "Le nombre de salariés du secteur privé à la fin du trimestre.",
      "explanation": "Cet indicateur permet de suivre l’emploi salarié. Il ne décrit pas l’ensemble des emplois publics ou des travailleurs indépendants.",
      "source": "Urssaf · Effectifs salariés du secteur privé, corrigés des variations saisonnières."},
+    {"key": "auto", "label": "Travailleurs indépendants", "unit": "autoEntrepreneurs", "frequency": "quarter",
+     "definition": "Le nombre d’auto-entrepreneurs économiquement actifs ayant déclaré un chiffre d’affaires positif au cours du trimestre.",
+     "explanation": "Un auto-entrepreneur est compté comme économiquement actif dès lors qu’il déclare un chiffre d’affaires non nul sur le trimestre. Les indépendants classiques hors micro-entreprise ne sont pas inclus.",
+     "source": "Urssaf · Auto-entrepreneurs économiquement actifs, tous secteurs confondus."},
+    {"key": "pcol", "label": "Procédures collectives", "unit": "procedures", "frequency": "quarter", "polarity": "inverse",
+     "definition": "Les procédures ouvertes pour des entreprises en difficulté : sauvegarde, redressement ou liquidation judiciaire.",
+     "explanation": "Toutes ces procédures n’entraînent pas une fermeture : la sauvegarde et le redressement visent aussi à permettre la poursuite de l’activité.",
+     "source": "Urssaf · Ensemble des procédures collectives, tous secteurs confondus."},
+    {"key": "jobs", "label": "Emplois menacés ou détruits", "unit": "emplois", "frequency": "quarter", "polarity": "inverse",
+     "definition": "Le nombre d’emplois salariés menacés ou détruits par les procédures collectives ouvertes au cours du trimestre.",
+     "explanation": "Cet indicateur reflète les effectifs des entreprises placées en sauvegarde, redressement ou liquidation judiciaire. Tous ces emplois ne sont pas nécessairement supprimés.",
+     "source": "Urssaf · Ensemble des procédures collectives, tous secteurs confondus."},
     {"key": "dpae", "label": "Déclarations préalables à l’embauche", "unit": "declarations", "frequency": "month",
      "definition": "Les déclarations envoyées par les employeurs avant une embauche, pour les CDI, les CDD +30J et les CDD -30J.",
      "explanation": "Une personne peut faire l’objet de plusieurs déclarations. Les DPAE signalent des intentions d’embauche, pas le nombre de créations nettes d’emplois.",
      "source": "Urssaf · Fichier mensuel DPAE fourni, tous contrats confondus."},
-    {"key": "pcol", "label": "Procédures collectives", "unit": "procedures", "frequency": "quarter",
-     "definition": "Les procédures ouvertes pour des entreprises en difficulté : sauvegarde, redressement ou liquidation judiciaire.",
-     "explanation": "Toutes ces procédures n’entraînent pas une fermeture : la sauvegarde et le redressement visent aussi à permettre la poursuite de l’activité.",
-     "source": "Urssaf · Ensemble des procédures collectives, tous secteurs confondus."},
+    {"key": "trar90", "label": TRAR90_LABEL, "unit": "percent", "frequency": "month", "polarity": "inverse",
+     "definition": "La part des cotisations dues qui reste à recouvrer 90 jours après leur échéance.",
+     "explanation": "L’évolution sur un an est exprimée en points de pourcentage. Un passage de 1 % à 1,2 % correspond à une hausse de 0,2 point.",
+     "source": "Urssaf · Taux de reste à recouvrer à 90 jours, corrigé des variations saisonnières."},
+    {"key": "delai", "label": "Accords de délais de paiement", "unit": "accords", "frequency": "quarter", "polarity": "inverse",
+     "definition": "Le nombre d’accords de délais de paiement accordés aux travailleurs indépendants au cours du trimestre.",
+     "explanation": "Ces accords permettent d’étaler le paiement des cotisations sur plusieurs mois, de manière proactive ou sur demande.",
+     "source": "Urssaf · Travailleurs indépendants, accords proactifs et sur demande, tous secteurs confondus."},
+    {"key": "delaiAmount", "label": "Montant des délais accordés", "unit": "euros", "frequency": "quarter", "polarity": "inverse",
+     "definition": "Le montant total des cotisations ayant fait l’objet d’un accord de délai de paiement pour les travailleurs indépendants.",
+     "explanation": "Il évolue à la fois avec le nombre d’accords octroyés et le montant moyen des échéanciers accordés.",
+     "source": "Urssaf · Travailleurs indépendants, accords proactifs et sur demande, tous secteurs confondus."},
 )
 
 
@@ -124,12 +144,35 @@ def build_monthly_payload(
     }
 
 
+def decode_department_series(series: list) -> list[int | float | None]:
+    """Décoder une série départementale encodée par écarts successifs."""
+    decoded = []
+    value = 0
+    for delta in series:
+        if delta is None:
+            decoded.append(None)
+            continue
+        value = delta[0] if isinstance(delta, list) else value + delta
+        decoded.append(finite_value(value))
+    return decoded
+
+
 def build_bref_payload(boot: dict, deferred: dict, dpae: dict, *, history_years: int | None = HISTORY_YEARS) -> dict:
     modules = deferred["modules"]
     regional = modules.get("sector", {}).get("regional", {})
+    auto = modules.get("auto", {})
+    auto_history = auto.get("history", {})
+    auto_dates = auto_history.get("dates", [])
+    auto_departments = auto_history.get("departments", {})
+    auto_decoded = {
+        dept: series
+        for dept, sectors in auto_departments.items()
+        if (raw := sectors.get("population-entiere", {}).get("economically_active")) is not None
+        and len(series := decode_department_series(raw)) == len(auto_dates)
+    }
     pcol = modules.get("pcol", {})
-    covered_regions = set(dpae.get("coveredRegions", ()))
-    missing = [region["name"] for region in boot["regions"] if region["code"] not in covered_regions]
+    delai = modules.get("delai", {})
+    trar90 = modules.get("trar90", {})
 
     def scope(module: dict, code: str) -> dict:
         return module.get("national", {}) if code == "national" else module.get("regions", {}).get(code, {})
@@ -137,28 +180,44 @@ def build_bref_payload(boot: dict, deferred: dict, dpae: dict, *, history_years:
     def build_scope(code: str) -> dict:
         sector_scope = scope(regional, code)
         sector_points = sector_scope.get("series", {}).get("population-entiere", {}).get("points", [])
+        auto_codes = list(auto_decoded) if code == "national" else auto.get("regions", {}).get(code, {}).get("departmentCodes", [])
+        auto_series = [auto_decoded[dept] for dept in auto_codes if dept in auto_decoded]
+        if auto_dates and auto_codes and len(auto_series) == len(auto_codes):
+            auto_points = [
+                {
+                    "date": date,
+                    "value": sum(values) if all(v is not None for v in values) else None,
+                }
+                for date, values in zip(auto_dates, zip(*auto_series))
+            ]
+        else:
+            auto_points = []
         pcol_scope = scope(pcol, code)
         pcol_points = pcol_scope.get("modes", {}).get("all", {}).get("population-entiere", [])
         dpae_scope = scope(dpae, code)
+        delai_scope = scope(delai, code)
+        delai_points = delai_scope.get("modes", {}).get("all", {}).get("ensemble", [])
+        trar90_scope = scope(trar90, code)
+        trar90_points = trar90_scope.get("points", [])
         points_by_indicator = {
             "payroll": [{"date": p["date"], "value": p.get("masse_cvs")} for p in sector_points],
             "headcount": [{"date": p["date"], "value": p.get("effectifs_cvs")} for p in sector_points],
-            "dpae": dpae_scope.get("points", []),
+            "auto": auto_points,
             "pcol": [{"date": p[0], "value": p[1]} for p in pcol_points],
+            "jobs": [{"date": p[0], "value": p[2]} for p in pcol_points],
+            "dpae": dpae_scope.get("points", []),
+            "trar90": trar90_points,
+            "delai": [{"date": p[0], "value": p[1]} for p in delai_points],
+            "delaiAmount": [{"date": p[0], "value": p[2]} for p in delai_points],
         }
-        series = {
+        return {
             indicator["key"]: indicator_series(
                 points_by_indicator[indicator["key"]], indicator["frequency"], history_years=history_years,
+                percentage_points=indicator["unit"] == "percent",
+                trim_trailing_missing=indicator["unit"] == "percent",
             )
             for indicator in INDICATORS
         }
-        series["dpae"]["coverageNote"] = (
-            "Périmètre national : régions disponibles dans le fichier, hors " + ", ".join(missing) + "."
-            if code == "national" and missing else ""
-        )
-        if code == "national":
-            series["pcol"]["coverageNote"] = "Le total national reprend l’ensemble du fichier, y compris les dossiers sans région française attribuée."
-        return series
 
     return {
         "meta": boot["meta"],

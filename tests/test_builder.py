@@ -280,6 +280,15 @@ class GeneratedPayloadTests(unittest.TestCase):
         self.assertNotIn("section-head", html)
         self.assertNotIn("hydrateChapterSections", html)
 
+    def test_topic_header_renders_variant_4_dock_and_uncropped_geo_value(self) -> None:
+        html = render_html(self.boot, self.deferred)
+
+        self.assertIn('<div class="topic-header-dock" role="group" aria-label="Navigation et périmètre">', html)
+        self.assertIn('class="topic-header-dock-link" href="index.html"', html)
+        self.assertIn('href="barometre_rapport.html"', html)
+        self.assertIn("Générer un PDF", html)
+        self.assertIn("line-height: 1.35;", html)
+
     def test_independent_workers_map_is_last_in_employment_chapter(self) -> None:
         html = render_html(self.boot, self.deferred)
 

@@ -28,7 +28,7 @@
         return points;
       }
 
-      function renderPcolTopSectors(rows) {
+      function renderPcolTopSectors(rows, scope, displayStartDate) {
         let rankingRows = pcolRankingRows.get(rows);
         if (!rankingRows) {
           rankingRows = rows.map((sector) => ({ ...sector, value: sector.nb, yoy: sector.nb_yoy }));
@@ -38,9 +38,18 @@
           containerId: "pcolTopSectorsTable",
           tableClass: "pcol-top-table",
           rows: rankingRows,
+          selectedKey: state.pcolSectorKey,
+          polarity: "inverse",
           valueLabel: "Nombre",
           formatValue: (value) => frNumber(value, 0),
           emptyMessage: "Aucune procédure sectorielle sur ce trimestre.",
+          onHover: (hoveredRow) => {
+            const reg = chronoGhostRegistry.get("pcolChartSvg");
+            if (!reg) return;
+            if (!hoveredRow) { reg.setGhost(null); return; }
+            const pts = normalizePcolPoints(scope?.modes[state.pcolMode]?.[hoveredRow.key] || [], displayStartDate);
+            reg.setGhost(hoveredRow, pts, "nb");
+          },
           onSelect: (key) => {
             state.pcolSectorKey = key;
             renderPcolModule();
@@ -59,32 +68,53 @@
         const mode = data.modes.find((item) => item.id === state.pcolMode);
         const points = normalizePcolPoints(scope?.modes[state.pcolMode]?.[state.pcolSectorKey] || [], data.displayStartDate);
         const latest = points[points.length - 1];
+
+        const pcolPanel = document.querySelector(".pcol-dashboard-panel");
+        chronoEnsureRailBadge(pcolPanel);
+        chronoSyncScope("pcolChartSvg", `${state.phase}:${state.selectedRegion}:${state.pcolMode}:${state.pcolSectorKey}`);
+
         document.getElementById("pcolChartTitle").textContent = `Procédures collectives : ${scopeLabel()}`;
         document.getElementById("pcolScope").textContent = `${scopeLabel()} • ${sector.label}`;
-        const period = document.getElementById("pcolPeriod");
-        period.textContent = latest ? quarterLabel(latest.date) : "Données indisponibles";
-        period.dateTime = latest?.date || "";
         renderEmploymentSectorPicker("pcolSectorPicker", data.sectors, "pcolSectorKey", renderPcolModule, PCOL_SECTOR_GROUPS);
         renderQuarterlyModeSwitch("pcolModeSwitch", data.modes, state.pcolMode, (key) => {
           state.pcolMode = key;
           renderPcolModule();
         });
-        document.getElementById("pcolCurrentNb").textContent = latest ? frNumber(latest.nb, 0) : "—";
-        document.getElementById("pcolCurrentJobs").textContent = latest ? frNumber(latest.jobs, 0) : "—";
-        renderEmploymentTrend("pcolCurrentNbYoY", latest?.nb_yoy);
-        renderEmploymentTrend("pcolCurrentNbQoQ", latest?.nb_qoq);
-        renderEmploymentTrend("pcolCurrentJobsYoY", latest?.jobs_yoy);
-        renderEmploymentTrend("pcolCurrentJobsQoQ", latest?.jobs_qoq);
+
+        const kpiBlocks = pcolPanel?.querySelectorAll(".delai-kpi-block") || [];
+        const updatePcolRail = (pt, isHovering) => {
+          const active = pt || latest;
+          const period = document.getElementById("pcolPeriod");
+          chronoSetScrubPeriod(period, active ? quarterLabel(active.date) : "Données indisponibles", isHovering);
+          if (period) period.dateTime = active?.date || "";
+          document.getElementById("pcolCurrentNb").textContent = active ? frNumber(active.nb, 0) : "—";
+          document.getElementById("pcolCurrentJobs").textContent = active ? frNumber(active.jobs, 0) : "—";
+          renderEmploymentTrend("pcolCurrentNbYoY", active?.nb_yoy, "inverse");
+          renderEmploymentTrend("pcolCurrentNbQoQ", active?.nb_qoq, "inverse");
+          renderEmploymentTrend("pcolCurrentJobsYoY", active?.jobs_yoy, "inverse");
+          renderEmploymentTrend("pcolCurrentJobsQoQ", active?.jobs_qoq, "inverse");
+          const visiblePts = chronoSlicePoints(points, chronoGetState("pcolChartSvg").preset, "quarter");
+          chronoRenderRangeGauge(kpiBlocks[0], active?.nb, visiblePts, (p) => p.nb, (v) => frNumber(v, 0));
+          chronoRenderRangeGauge(kpiBlocks[1], active?.jobs, visiblePts, (p) => p.jobs, (v) => frNumber(v, 0));
+        };
+        updatePcolRail(latest, false);
+
         document.getElementById("pcolTopSectorsMeta").textContent = latest ? quarterLabel(latest.date) : "—";
-        renderPcolTopSectors(scope?.topSectors[state.pcolMode] || []);
-        document.getElementById("pcolDataNote").textContent = "Entreprises employeuses · données brutes, non corrigées des variations saisonnières.";
+        renderPcolTopSectors(scope?.topSectors[state.pcolMode] || [], scope, data.displayStartDate);
+        const noteText = "Entreprises employeuses · données brutes, non corrigées des variations saisonnières.";
+        document.getElementById("pcolDataNote").textContent = noteText;
         drawQuarterlyComparisonChart({
           svgId: "pcolChartSvg", tooltipId: "pcolTooltip", points,
+          periodType: "quarter",
+          polarity: "inverse",
+          openDataUrl: CHRONO_OPEN_DATA_URLS.pcol,
+          sourceText: noteText,
+          onHoverPoint: updatePcolRail,
           description: `Évolution trimestrielle des procédures collectives et des emplois menacés ou détruits — ${mode.label}`,
           scope: `${scopeLabel()} • ${sector.label}`,
           series: [
-            { key: "nb", label: "Nombre de procédures", axisLabel: "Nb de procédures", compactAxisLabel: "Procédures", color: "var(--accent)", format: (value) => frNumber(value, 0), yoyKey: "nb_yoy" },
-            { key: "jobs", label: "Emplois menacés ou détruits", axisLabel: "Emplois menacés ou détruits", compactAxisLabel: "Emplois", color: "var(--accent-secondary)", format: (value) => frNumber(value, 0), yoyKey: "jobs_yoy" },
+            { key: "nb", label: "Nombre de procédures", axisLabel: "Nb de procédures", compactAxisLabel: "Procédures", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
+            { key: "jobs", label: "Emplois menacés ou détruits", axisLabel: "Emplois menacés ou détruits", compactAxisLabel: "Emplois", color: "#00816D", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "jobs_yoy" },
           ],
         });
       }

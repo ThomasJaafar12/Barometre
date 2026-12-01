@@ -9,19 +9,18 @@
                     </div>
                     <div class="employment-controls delai-controls">
                       <div class="employment-sector-picker delai-sector-picker" id="pcolSectorPicker">
-                        <span class="mono employment-select-label">Secteur NACE 17</span>
+                        <span class="mono employment-select-label">Secteur d’activité</span>
                         <button class="employment-sector-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                           <span class="employment-sector-trigger-value" id="pcolSectorTriggerValue">Ensemble des secteurs</span>
                           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 7.5 5 5 5-5"></path></svg>
                         </button>
-                        <div class="employment-sector-menu" role="listbox" aria-label="Sélection du secteur d'activité pour les procédures collectives" id="pcolSectorMenu"></div>
+                        <div class="employment-sector-menu" role="listbox" aria-label="Sélection du secteur d’activité pour les procédures collectives" id="pcolSectorMenu"></div>
                       </div>
                       <div class="metric-switch delai-mode-switch" id="pcolModeSwitch" aria-label="Nature de procédure"></div>
                     </div>
                   </div>
                   <div class="employment-chart-shell pcol-chart-shell">
-                    <svg id="pcolChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="pcolChartTitleSvg pcolChartDescSvg">
-                      <title id="pcolChartTitleSvg">Évolution trimestrielle des procédures collectives et des emplois menacés ou détruits</title>
+                    <svg id="pcolChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="pcolChartTitle pcolChartDescSvg">
                       <desc id="pcolChartDescSvg">Courbe du nombre de procédures et courbe des emplois menacés ou détruits.</desc>
                     </svg>
                     <div id="pcolTooltip" class="employment-tooltip pcol-tooltip" aria-hidden="true">
@@ -30,8 +29,8 @@
                     </div>
                   </div>
                   <div class="legend-row employment-legend delai-legend">
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent); height: 3px;"></i><span id="pcolLegendNb">Nombre de procédures (axe gauche)</span></span>
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent-secondary); height: 3px;"></i><span id="pcolLegendJobs">Emplois menacés ou détruits (axe droit)</span></span>
+                    <span class="legend-chip"><i class="legend-line" style="color: #004B9B; height: 3px;"></i><span id="pcolLegendNb">Nombre de procédures (axe gauche)</span></span>
+                    <span class="legend-chip"><i class="legend-line is-dashed" style="color: #00816D; height: 2.5px;"></i><span id="pcolLegendJobs">Emplois menacés ou détruits (axe droit)</span></span>
                   </div>
                   <p class="pcol-data-note" id="pcolDataNote"></p>
                 </div>
@@ -114,8 +113,7 @@
                     </div>
                   </div>
                   <div class="employment-chart-shell dpae-chart-shell">
-                    <svg id="dpaeChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="dpaeChartTitleSvg dpaeChartDescSvg">
-                      <title id="dpaeChartTitleSvg">Évolution mensuelle des déclarations préalables à l’embauche</title>
+                    <svg id="dpaeChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="dpaeChartTitle dpaeChartDescSvg">
                       <desc id="dpaeChartDescSvg">Nombre de déclarations pour le contrat sélectionné et pour les CDI et CDD +30J, sur une même échelle.</desc>
                     </svg>
                     <div id="dpaeTooltip" class="employment-tooltip" aria-hidden="true">
@@ -124,8 +122,8 @@
                     </div>
                   </div>
                   <div class="legend-row employment-legend delai-legend">
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent); height: 3px;"></i><span id="dpaeLegendNb">Tous contrats</span></span>
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent-secondary); height: 3px;"></i><span>CDI et CDD +30J</span></span>
+                    <span class="legend-chip"><i class="legend-line" style="color: #004B9B; height: 3px;"></i><span id="dpaeLegendNb">Tous contrats</span></span>
+                    <span class="legend-chip"><i class="legend-line is-dashed" style="color: #00816D; height: 2.5px;"></i><span>CDI et CDD +30J</span></span>
                   </div>
                   <p class="pcol-data-note dpae-coverage-note" id="dpaeCoverageNote" role="status"></p>
                 </div>
@@ -203,19 +201,18 @@
                     </div>
                     <div class="employment-controls delai-controls">
                       <div class="employment-sector-picker delai-sector-picker" id="delaiSectorPicker">
-                        <span class="mono employment-select-label">Secteur NACE 17</span>
+                        <span class="mono employment-select-label">Secteur d’activité</span>
                         <button class="employment-sector-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                           <span class="employment-sector-trigger-value" id="delaiSectorTriggerValue">Ensemble des secteurs</span>
                           <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 7.5 5 5 5-5"></path></svg>
                         </button>
-                        <div class="employment-sector-menu" role="listbox" aria-label="Sélection du secteur d'activité NACE 17" id="delaiSectorMenu"></div>
+                        <div class="employment-sector-menu" role="listbox" aria-label="Sélection du secteur d’activité" id="delaiSectorMenu"></div>
                       </div>
                       <div class="metric-switch delai-mode-switch" id="delaiModeSwitch" aria-label="Modalité de délai"></div>
                     </div>
                   </div>
                   <div class="employment-chart-shell delai-chart-shell">
-                    <svg id="delaiChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="delaiChartTitleSvg delaiChartDescSvg">
-                      <title id="delaiChartTitleSvg">Évolution trimestrielle des accords de délais de paiement des travailleurs indépendants</title>
+                    <svg id="delaiChartSvg" viewBox="0 0 980 560" role="img" aria-labelledby="delaiChartTitle delaiChartDescSvg">
                       <desc id="delaiChartDescSvg">Courbe du nombre d'accords et courbe du montant total accordé.</desc>
                     </svg>
                     <div id="delaiTooltip" class="employment-tooltip delai-tooltip" aria-hidden="true">
@@ -224,8 +221,8 @@
                     </div>
                   </div>
                   <div class="legend-row employment-legend delai-legend">
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent); height: 3px;"></i><span id="delaiLegendNb">Nombre d'accords (axe gauche)</span></span>
-                    <span class="legend-chip"><i class="legend-line" style="color: var(--accent-secondary); height: 3px;"></i><span id="delaiLegendMt">Montant accordé (axe droit)</span></span>
+                    <span class="legend-chip"><i class="legend-line" style="color: #004B9B; height: 3px;"></i><span id="delaiLegendNb">Nombre d'accords (axe gauche)</span></span>
+                    <span class="legend-chip"><i class="legend-line is-dashed" style="color: #00816D; height: 2.5px;"></i><span id="delaiLegendMt">Montant accordé (axe droit)</span></span>
                   </div>
                 </div>
                 <div class="viz-panel employment-side employment-dashboard-panel delai-dashboard-panel">

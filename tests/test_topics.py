@@ -9,11 +9,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from barometre_builder.config import OUTPUT_PAGES
+from barometre_builder.config import REPORT_PAGE
 from barometre_builder.context import build_context
 from barometre_builder.page import build_page, render_html
 from barometre_builder.publication import (
-    APP_SCRIPTS, DEFERRED_DATA_SCRIPTS, LEGACY_PAGES, LEGACY_STYLES, MANIFEST_NAME, PREVIOUS_PAGES, STYLES,
+    APP_SCRIPTS, DEFERRED_DATA_SCRIPTS, LEGACY_PAGES, LEGACY_STYLES, MANIFEST_NAME, PRE_REPORT_PAGES, PREVIOUS_PAGES, STYLES,
     assemble_publication, expected_scripts, read_publication, strip_security_metadata, validate_publication,
 )
 from barometre_builder.publishing import publish_files
@@ -26,24 +26,39 @@ from tests.test_pages import example_context
 
 def adjust_layout_manifest(files, pages, styles, *, legacy=False, version=1):
     manifest = json.loads(files[MANIFEST_NAME])
-    manifest.pop("region_map", None)
+    if version < 3:
+        manifest.pop("region_map", None)
+    manifest.pop("report_assets", None)
     manifest.update(version=version, pages=list(pages), styles=styles,
-                    scripts={name: list(expected_scripts(name, legacy=legacy)) for name in pages})
+                    scripts={name: list(expected_scripts(name, legacy=legacy, region_map=manifest.get("region_map")))
+                             for name in pages})
     manifest["files"] = {name: {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
                          for name, data in files.items() if name != MANIFEST_NAME}
     files[MANIFEST_NAME] = json.dumps(manifest).encode("utf-8")
 
 
-def inline_map_publication(current):
-    """Publication avec une carte intégrée et des fichiers de données différés."""
+def five_page_publication(current):
+    """Publication v3 sans atelier de rapports."""
     files = dict(current)
     manifest = json.loads(files[MANIFEST_NAME])
-    for page in OUTPUT_PAGES:
+    for name in (REPORT_PAGE, APP_SCRIPTS[REPORT_PAGE], STYLES[REPORT_PAGE], *manifest["report_assets"]):
+        del files[name]
+    for page in PRE_REPORT_PAGES:
+        files[page] = re.sub(rb'\s*<a data-report-link\b[^>]*>.*?</a>', b"", files[page], flags=re.S)
+    adjust_layout_manifest(files, PRE_REPORT_PAGES, {page: STYLES[page] for page in PRE_REPORT_PAGES}, version=3)
+    return files
+
+
+def inline_map_publication(current):
+    """Publication avec une carte intégrée et des fichiers de données différés."""
+    files = five_page_publication(current)
+    manifest = json.loads(files[MANIFEST_NAME])
+    for page in PRE_REPORT_PAGES:
         html = strip_security_metadata(files[page].decode("utf-8"))
         html = restore_inline_map(page, html, files, manifest)
         files[page] = secure_html(html, page, local_scripts=True).encode("utf-8")
     del files[manifest["region_map"]]
-    adjust_layout_manifest(files, OUTPUT_PAGES, STYLES, version=2)
+    adjust_layout_manifest(files, PRE_REPORT_PAGES, {page: STYLES[page] for page in PRE_REPORT_PAGES}, version=2)
     return files
 
 
@@ -55,7 +70,7 @@ def inline_data_publication(current):
         html = restore_inline_payload(page, html, files)
         files[page] = secure_html(html, page, local_scripts=True).encode("utf-8")
         del files[path]
-    adjust_layout_manifest(files, OUTPUT_PAGES, STYLES)
+    adjust_layout_manifest(files, PRE_REPORT_PAGES, {page: STYLES[page] for page in PRE_REPORT_PAGES})
     return files
 
 
@@ -120,6 +135,9 @@ class TopicProjectionTests(unittest.TestCase):
                         self.assertEqual(hero[key], {"value": last.get(metric), "date": last.get("date"), "yearlyChange": last.get(variation)})
                     original_hero = self.context.boot["nationalHero"] if code == "national" else next(r["hero"] for r in self.context.boot["regions"] if r["code"] == code)
                     self.assertEqual(hero["auto"]["value"], original_hero["auto"]["value"])
+                    auto_points = self.context.brief["scopes"][code]["auto"]["points"]
+                    auto_latest = auto_points[-1] if auto_points else {}
+                    self.assertEqual(hero["auto"], {field: auto_latest.get(field) for field in ("date", "value", "yearlyChange")})
                 else:
                     pcol = scope(modules["pcol"]).get("modes", {}).get("all", {}).get("population-entiere", [])
                     dpae = scope(modules["dpae"]).get("points", [])
@@ -264,6 +282,16 @@ class LegacyMigrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.new = assemble_publication(example_context()).files
         cls.old = legacy_publication(cls.new)
+
+    def test_five_page_publication_can_be_replaced_by_report_version(self):
+        previous = five_page_publication(self.new)
+        self.assertEqual(validate_publication(previous)["version"], 3)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            publish_files(previous, root)
+            self.assertEqual(read_publication(root), previous)
+            publish_files(self.new, root)
+            self.assertEqual(read_publication(root), self.new)
 
     def test_five_page_publication_with_inline_data_remains_valid(self):
         previous = inline_data_publication(self.new)

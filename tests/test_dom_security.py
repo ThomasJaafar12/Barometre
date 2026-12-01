@@ -36,6 +36,7 @@ class ApplicationDomGuardTests(unittest.TestCase):
     def test_all_application_sources_use_native_dom(self):
         root = Path(__file__).resolve().parent.parent / "barometre_builder"
         scripts = [*root.joinpath("templates").glob("*.js"),
+                   *root.joinpath("templates", "studio").glob("*.js"),
                    *root.joinpath("template_fragments", "chapters").glob("*.js")]
         self.assertTrue(scripts)
         for path in scripts:

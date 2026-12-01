@@ -10,10 +10,10 @@ import unittest
 from unittest import mock
 from zipfile import ZipFile
 
-from barometre_builder.config import ROOT, OUTPUT_PAGES
+from barometre_builder.config import ROOT, OUTPUT_PAGES, REPORT_PAGE
 from barometre_builder.context import build_context
 from barometre_builder.publication import (
-    APP_SCRIPTS, DEFERRED_DATA_SCRIPTS, MANIFEST_NAME, STYLES, VENDOR_DIR, assemble_publication,
+    APP_SCRIPTS, DEFERRED_DATA_SCRIPTS, MANIFEST_NAME, PRE_REPORT_PAGES, STYLES, VENDOR_DIR, assemble_publication,
     expected_scripts, late_detail_scripts, publication_path, read_publication, region_map_preloads,
     strip_security_metadata, validate_publication,
 )
@@ -73,7 +73,7 @@ class PublicationEquivalenceTests(unittest.TestCase):
     def test_regional_geometry_is_published_once_and_used_before_late_scripts(self):
         files = self.publication.files
         manifest = json.loads(files[MANIFEST_NAME])
-        self.assertEqual(manifest["version"], 3)
+        self.assertEqual(manifest["version"], 5)
         path = manifest["region_map"]
         digest = hashlib.sha256(files[path]).hexdigest()[:16]
         self.assertEqual(path, f"assets/js/region-map-{digest}.js")
@@ -89,6 +89,30 @@ class PublicationEquivalenceTests(unittest.TestCase):
                 self.assertLess(html.index('id="landingMap"'), mount)
                 self.assertLess(mount, html.index('id="story"'))
                 self.assertLess(mount, html.index(f'<script defer src="{APP_SCRIPTS[page]}"></script>'))
+
+    def test_report_download_assets_are_present_and_deferred(self):
+        files = self.publication.files
+        manifest = json.loads(files[MANIFEST_NAME])
+        assets = manifest["report_assets"]
+        for expected in (
+            "assets/data/meta_snapshot.js",
+            "assets/data/cat_chiffres.js",
+            "assets/data/cat_entreprises.js",
+            "assets/data/cat_emploi_ext.js",
+            "assets/data/history_FR.js",
+            "assets/vendor/jspdf.umd.min.js",
+            "assets/vendor/svg2pdf.umd.min.js",
+            "assets/vendor/pdf-fonts.js",
+            "assets/vendor/STUDIO-PDF-LICENSES.txt",
+        ):
+            self.assertIn(expected, assets)
+        self.assertNotIn("assets/vendor/pdf-lib.min.js", files)
+        self.assertNotIn("assets/js/report-pdf.js", files)
+        for name in assets:
+            self.assertIn(name, files)
+            self.assertNotIn(f'<script src="{name}"', self.publication.pages[REPORT_PAGE])
+        for page in PRE_REPORT_PAGES:
+            self.assertIn(f'href="{REPORT_PAGE}"', self.publication.pages[page])
 
     def test_detail_pages_reference_their_data_without_loading_it_during_parsing(self):
         for name, data_path in DEFERRED_DATA_SCRIPTS.items():

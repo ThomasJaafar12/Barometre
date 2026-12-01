@@ -20,6 +20,7 @@ from barometre_builder.context import BuildContext, build_context
 from barometre_builder.dpae import build_dpae_module, compact_dpae_payload
 from barometre_builder.dependencies import PAGE_DEPENDENCIES, SCRIPTS
 from barometre_builder import page
+from barometre_builder.config import REPORT_PAGE
 from barometre_builder.renderers import RENDERERS
 from barometre_builder.renderers.common import render_template
 from barometre_builder.security import local_asset_url, script_json, validate_html
@@ -141,8 +142,61 @@ class BriefProjectionTests(unittest.TestCase):
         self.assertEqual(scopes["national"]["payroll"]["points"][-1]["value"], 110)
         self.assertEqual(scopes["national"]["headcount"]["points"][-1]["value"], 22)
         self.assertEqual(scopes["national"]["pcol"]["points"][-1]["value"], 8)
-        self.assertIn("Mayotte", scopes["national"]["dpae"]["coverageNote"])
+        self.assertEqual(scopes["national"]["jobs"]["points"][-1]["value"], 12)
+        self.assertFalse(scopes["national"]["dpae"].get("coverageNote"))
+        self.assertFalse(scopes["national"]["pcol"].get("coverageNote"))
         self.assertTrue(all(not series["points"] for series in scopes["06"].values()))
+
+    def test_entreprises_brief_projects_delai_trar90_and_no_national_coverage_notes(self):
+        context = example_context()
+        context.deferred["modules"]["delai"] = {
+            "national": {"modes": {"all": {"ensemble": [["2024-04-01", 100, 500000], ["2025-04-01", 90, 450000]]}}},
+            "regions": {"11": {"modes": {"all": {"ensemble": [["2024-04-01", 40, 200000], ["2025-04-01", 30, 150000]]}}}},
+        }
+        context.deferred["modules"]["trar90"] = {
+            "national": {"points": [{"date": "2025-05-01", "value": 1.25}, {"date": "2026-05-01", "value": 1.15}, {"date": "2026-06-01", "value": None}]},
+            "regions": {"06": {"points": [{"date": "2025-05-01", "value": 20.0}, {"date": "2026-05-01", "value": 25.0}]}},
+        }
+        brief = build_bref_payload(context.boot, context.deferred, context.deferred["modules"]["dpae"])
+        national = brief["scopes"]["national"]
+        self.assertEqual(national["delai"]["points"][-1]["value"], 90)
+        self.assertAlmostEqual(national["delai"]["points"][-1]["yearlyChange"], -10.0)
+        self.assertEqual(national["delaiAmount"]["points"][-1]["value"], 450000)
+        self.assertAlmostEqual(national["delaiAmount"]["points"][-1]["yearlyChange"], -10.0)
+        self.assertEqual(national["trar90"]["points"][-1]["date"], "2026-05-01")
+        self.assertEqual(national["trar90"]["points"][-1]["value"], 1.15)
+        self.assertEqual(national["trar90"]["points"][-1]["yearlyChange"], -0.1)
+        self.assertEqual(brief["scopes"]["06"]["trar90"]["points"][-1]["yearlyChange"], 5.0)
+        for series in national.values():
+            self.assertFalse(series.get("coverageNote"))
+
+    def test_emploi_brief_projects_auto_from_delta_encoded_department_history(self):
+        context = example_context()
+        context.boot["regions"].append({"code": "28", "name": "Normandie"})
+        context.deferred["modules"]["auto"] = {
+            "regions": {"11": {"departmentCodes": ["75", "78"]}, "28": {"departmentCodes": ["76"]}},
+            "history": {
+                "dates": ["2024-06-30", "2024-09-30", "2025-06-30"],
+                "departments": {
+                    "75": {"population-entiere": {"economically_active": [[100], 20, 30]}},
+                    "78": {"population-entiere": {"economically_active": [[50], None, 10]}},
+                    "76": {"population-entiere": {"economically_active": [[0], [0], [0]]}},
+                },
+            },
+        }
+        brief = build_bref_payload(context.boot, context.deferred, context.deferred["modules"]["dpae"])
+        national_points = brief["scopes"]["national"]["auto"]["points"]
+        self.assertEqual([p["value"] for p in national_points], [150, None, 210])
+        self.assertAlmostEqual(national_points[-1]["yearlyChange"], 40.0)
+        idf_points = brief["scopes"]["11"]["auto"]["points"]
+        self.assertEqual([p["value"] for p in idf_points], [150, None, 210])
+        self.assertAlmostEqual(idf_points[-1]["yearlyChange"], 40.0)
+        normandie_points = brief["scopes"]["28"]["auto"]["points"]
+        self.assertEqual([p["value"] for p in normandie_points], [0, 0, 0])
+        self.assertIsNone(normandie_points[-1]["yearlyChange"])
+        self.assertEqual(brief["scopes"]["06"]["auto"]["points"], [])
+        html = RENDERERS["barometre_bref.html"](context)
+        self.assertIn('data-brief-topic="emploi" data-indicator-keys="payroll headcount auto"', html)
 
     def test_annual_comparison_uses_calendar_period_and_not_previous_observation(self):
         result = indicator_series([{"date": "2024-05-01", "value": 100}, {"date": "2025-04-01", "value": 500}, {"date": "2025-05-01", "value": 110}], "month")
@@ -174,7 +228,8 @@ class PageSecurityTests(unittest.TestCase):
             html = renderer(context)
             validate_html(html, name)
             self.assertIn('lang="fr"', html)
-            self.assertIn("24 juin 2026", html)
+            if name != REPORT_PAGE:
+                self.assertIn("24 juin 2026", html)
             self.assertEqual(html.count('crossorigin="anonymous"'), len(PAGE_DEPENDENCIES[name]))
 
     def test_policy_hashes_match_every_inline_script(self):

@@ -123,10 +123,10 @@
         const selectionKey = `${scope}:${sector.key}:${metric.key}`;
         element("TreemapShell").hidden = !national;
         element("MapShell").hidden = national;
-        const interpolate = d3.interpolateRgb(...endpoints);
+        const periodText = quarterLabel(data.latestDate);
         const snapshot = renderDepartmentSnapshot({
           mapSvg: element("MapSvg"), treemapSvg: element("TreemapSvg"), legend: element("Legend"),
-          features, national, label, departments, formatValue, palette: [0, 0.25, 0.5, 0.75, 1].map(interpolate),
+          features, national, label, departments, formatValue, palette: departmentSnapshotPalette("higher-better"),
           selected: selection.departments.get(selectionKey),
           describe: ({ name, code, region, value, change }) => {
             const regionName = national ? regionsByCode.get(region)?.name : null;
@@ -134,14 +134,32 @@
             if (Number.isFinite(change)) details.push(`Glissement annuel : ${departmentPercentChange(change)}`);
             return { place: `${name} (${code})${regionName ? ` · ${regionName}` : ""}`, details: details.join(" · ") };
           },
+          describeAnalytical: (department, activeSnapshot) => {
+            const { name, code, region, value, change } = department;
+            const hasValue = Number.isFinite(value);
+            const binIndex = activeSnapshot.binFor(department);
+            const sem = evaluateAnalyticalSentiment({ value, change, polarity: "higher-better", binIndex });
+            const regionName = national ? regionsByCode.get(region)?.name : null;
+            const gap = hasValue ? departmentRelativeChange(value, activeSnapshot.mean) : null;
+            return {
+              overline: [regionName || label, periodText].filter(Boolean).join(" · "),
+              title: `${name} (${code})`,
+              metricLabel: metric.label,
+              valueText: hasValue ? formatValue(value) : "Donnée indisponible",
+              deltaText: Number.isFinite(change) ? `${sem.arrow ? `${sem.arrow} ` : ""}${departmentPercentChange(change)} / 1 an` : "",
+              hasValue,
+              sentiment: sem.sentiment,
+              stops: activeSnapshot.binStops,
+              binIndex,
+              contextLabel: Number.isFinite(gap) ? (national ? "Écart vs moyenne FR" : "Écart vs moyenne région") : null,
+              contextValue: Number.isFinite(gap) ? departmentPercentChange(gap) : null,
+            };
+          },
           onSelect: (code) => {
             selection.departments.set(selectionKey, code);
             renderEmploymentDepartmentHistory(view, selection, code);
           },
         });
-        element("MapMeta").textContent = `${label} · ${sector.label} · ${metric.label} · ${snapshot.hasValues ? quarterLabel(data.latestDate) : "Données indisponibles"}`;
-        const { highest } = snapshot;
-        element("HighestDepartment").hidden = !highest;
-        if (highest) element("HighestDepartmentLabel").textContent = `Valeur la plus élevée : ${highest.name} (${highest.code}) · ${formatValue(highest.value)}`;
+        element("MapMeta").textContent = `${label} · ${sector.label} · ${metric.label} · ${snapshot.hasValues ? periodText : "Données indisponibles"}`;
         renderEmploymentDepartmentHistory(view, selection, snapshot.selected);
       }

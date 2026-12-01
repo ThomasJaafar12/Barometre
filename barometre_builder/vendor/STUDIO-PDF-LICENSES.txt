@@ -1,0 +1,16 @@
+Licences des ressources embarquées par le Studio PDF du Baromètre Urssaf
+=========================================================================
+
+1. jsPDF (v2.5.2) — MIT License
+   Copyright (c) 2010-2021 James Hall, yWorks GmbH, and contributors.
+   Source: https://github.com/parallax/jsPDF
+
+2. svg2pdf.js (v2.5.0) — MIT License
+   Copyright (c) 2015-2021 yWorks GmbH.
+   Source: https://github.com/yWorks/svg2pdf.js
+
+3. Inter & Plus Jakarta Sans — SIL Open Font License (OFL) 1.1
+   Subsetted TTF payloads embedded in pdf-fonts.js.
+   Sources:
+   - Inter: https://github.com/rsms/inter
+   - Plus Jakarta Sans: https://github.com/tokotype/PlusJakartaSans

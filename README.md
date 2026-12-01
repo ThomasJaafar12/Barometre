@@ -1,6 +1,6 @@
 # Baromètre économique Urssaf
 
-Générateur Python de cinq pages HTML statiques à partir des données, des géographies et des médias locaux.
+Générateur Python de six pages HTML statiques à partir des données, des géographies et des médias locaux.
 
 ## Génération
 
@@ -17,7 +17,8 @@ La commande produit uniquement dans `dist/` :
 - `barometre_bref.html` : lecture en bref des trois chiffres du mois et accès aux vues Santé et Emploi depuis l’accueil ;
 - `barometre_chiffres.html` : carte et historique des trois indicateurs des chiffres du mois ;
 - `barometre_emploi.html` : carte et lecture détaillée de la conjoncture de l’emploi ;
-- `barometre_entreprises.html` : carte et lecture détaillée de la santé des entreprises.
+- `barometre_entreprises.html` : carte et lecture détaillée de la santé des entreprises ;
+- `barometre_rapport.html` : Studio PDF multi-régions, multi-secteurs et multi-indicateurs du Baromètre.
 
 Les dossiers `Assets/Data_source`, `Assets/Geo`, `Assets/logo` et `Assets/Mp4` doivent être présents. Le clip France entière sert aussi de secours. En son absence, le générateur accepte un ancien fichier `placeholder.mp4` dans `Assets/Mp4/regions` ou `Assets/Mp4`.
 
@@ -29,7 +30,7 @@ $env:BAROMETRE_ISSUE_NUMBER = "189"
 python builder.py
 ```
 
-Les cinq pages partagent ces métadonnées. Les fichiers HTML générés sont des artefacts : effectuer les changements durables dans les templates ou le package Python.
+Les cinq pages de lecture partagent ces métadonnées. Le rapport personnalisé se date d’après le dernier trimestre du CSV régional. Les fichiers HTML générés sont des artefacts : effectuer les changements durables dans les templates ou le package Python.
 
 ## Organisation modulaire
 
@@ -41,7 +42,7 @@ Les cinq pages partagent ces métadonnées. Les fichiers HTML générés sont de
 - `security.py` centralise l’encodage, la validation et la politique CSP ; `dependencies.py` centralise les versions et empreintes des bibliothèques. Leurs fichiers et mentions de licence sont conservés dans `barometre_builder/vendor/`.
 - `publication.py` assemble les rendus pour la diffusion : styles et scripts applicatifs externes, bibliothèques locales, copie des médias et manifeste SHA-256. `publishing.py` prépare les fichiers sur disque puis les publie avec restauration en cas d’échec. Les autres sous-dossiers présents dans `dist/` sont préservés.
 
-`build_pages() -> dict[str, str]` construit et valide le site complet avant sa publication dans `dist/`. `build_page(topic="emploi")` génère aussi les cinq pages et retourne le HTML détaillé du thème demandé (`chiffres`, `entreprises` ou `emploi`). `build_payloads()` et `render_html()` restent accessibles dans `barometre_builder.page` ; `render_html(boot, deferred, topic="emploi")` retourne le rendu inline du thème, sans écriture de fichier. Les fonctions de rendu détaillé acceptent le même paramètre nommé ; une valeur inconnue est refusée avant publication.
+`build_pages() -> dict[str, str]` construit et valide le site complet avant sa publication dans `dist/`. `build_page(topic="emploi")` génère aussi le site complet et retourne le HTML détaillé du thème demandé (`chiffres`, `entreprises` ou `emploi`). `build_payloads()` et `render_html()` restent accessibles dans `barometre_builder.page` ; `render_html(boot, deferred, topic="emploi")` retourne le rendu inline du thème, sans écriture de fichier. Les fonctions de rendu détaillé acceptent le même paramètre nommé ; une valeur inconnue est refusée avant publication.
 
 ```text
 dist/
@@ -50,9 +51,11 @@ dist/
 ├── barometre_chiffres.html
 ├── barometre_emploi.html
 ├── barometre_entreprises.html
+├── barometre_rapport.html
 ├── site_manifest.json
 └── assets/
     ├── css/
+    ├── data/
     ├── js/
     ├── images/
     ├── videos/
@@ -62,6 +65,12 @@ dist/
 Les trois pages détaillées partagent le script local `assets/js/region-map-<empreinte>.js`, qui dessine la carte avec D3. Chaque page conserve ses propres indicateurs et la disponibilité de ses territoires. Depuis l’accueil en HTTP(S), le navigateur peut précharger le script de la carte et D3 après le chargement de la page. Le gain dépend des en-têtes de cache du serveur. Depuis le paquet décompressé en `file://`, la carte est dessinée tôt à partir de ces mêmes fichiers locaux.
 
 Après le premier affichage de la carte, chaque page charge en arrière-plan son historique et ses indicateurs depuis `assets/js/<rubrique>-data.js`. Les contours départementaux sont décompressés depuis le script de la page indépendamment des séries, ce qui permet d’afficher leur animation pendant le zoom régional si les séries sont encore en cours de chargement. Une sélection rapide peut démarrer ces chargements. Les ressources sont incluses dans le manifeste et le rendu HTML inline conserve ses données intégrées.
+
+## Rapport personnalisé (Studio PDF)
+
+Ouvrir « Générer un PDF » depuis l’accueil ou depuis le bandeau des rubriques. Choisir un ou plusieurs territoires, secteurs ou activités NA28i et les indicateurs parmi les trois rubriques du Baromètre (Chiffres du mois, Santé des entreprises, Conjoncture de l’emploi). L’aperçu A4 se met à jour en direct et le bouton « Télécharger le PDF » génère en un clic un document PDF 100 % vectoriel (`jsPDF` + `svg2pdf.js` + polices OFL embarquées). Le parcours fonctionne aussi depuis le site décompressé ouvert directement dans le navigateur.
+
+`barometre_builder/studio/` prépare à la génération les 22 fichiers JS de données dans `dist/assets/data/` (`meta_snapshot.js`, `cat_chiffres.js`, `cat_entreprises.js`, `cat_emploi_ext.js`, `history_*.js`). Le navigateur charge le relevé initial puis uniquement les historiques et bibliothèques nécessaires à la sélection. Le manifeste inclut chacun de ces fichiers et permet toujours de valider les publications antérieures.
 
 ## Parcours détaillés
 
@@ -123,7 +132,7 @@ Après une génération, exporter le site complet et créer une archive :
 .\scripts\export_package.ps1 -Zip
 ```
 
-Cette commande fonctionne sous Windows PowerShell 5.1 ou PowerShell 7, depuis n’importe quel dossier de travail. Elle crée `exports/export_package/` et `exports/export_package.zip`. Les cinq pages et leurs ressources sont copiées après vérification du manifeste et des empreintes. Décompresser l’archive puis ouvrir `index.html`. Omettre `-Zip` pour créer uniquement le dossier.
+Cette commande fonctionne sous Windows PowerShell 5.1 ou PowerShell 7, depuis n’importe quel dossier de travail. Elle crée `exports/export_package/` et `exports/export_package.zip`. Les six pages et leurs ressources sont copiées après vérification du manifeste et des empreintes. Décompresser l’archive puis ouvrir `index.html`. Omettre `-Zip` pour créer uniquement le dossier.
 
 Utiliser `-OutputDirectory 'exports/publication avec espaces'` pour choisir un autre sous-dossier de `exports`, et `-PythonExecutable 'C:\chemin\vers\python.exe'` pour choisir l’interpréteur. Les sorties hors de `exports` et les liens symboliques sortants sont refusés. Un échec de validation ou de publication préserve la version précédente du paquet. La création du ZIP est préparée dans un fichier temporaire avant remplacement de l’archive précédente.
 

@@ -115,70 +115,30 @@
       function updateDelaiTrendElement(elementId, value) {
         const el = document.getElementById(elementId);
         if (!el) return;
-        const span = el.querySelector("span");
-        const svg = el.querySelector("svg");
-        el.className = "employment-dashboard-trend";
-        if (value == null) {
-          if (span) span.textContent = "—";
-          if (svg) svg.style.display = "none";
-          return;
-        }
-        if (svg) svg.style.display = "";
-        const isPositive = value > 0;
-        const isZero = Math.abs(value) < 0.01;
-        el.classList.add(isPositive ? "is-positive" : isZero ? "is-neutral" : "is-negative");
-        if (span) {
-          span.textContent = `${isPositive ? "+" : ""}${frNumber(value, 1)} %`;
-        }
+        renderEmploymentTrend(el, value, "inverse");
       }
 
-      function renderDelaiTopSectorsTable(topSectors, onSectorClick) {
-        const container = document.getElementById("delaiTopSectorsTable");
-        if (!container) return;
-        let context = delaiRankingContexts.get(container);
-        if (!context) {
-          context = { rows: null, onSectorClick };
-          delaiRankingContexts.set(container, context);
-        }
-        context.onSectorClick = onSectorClick;
-        if (context.rows === topSectors) return;
-        context.rows = topSectors;
-        if (!topSectors || !topSectors.length) {
-          container.replaceChildren(textElement("div", "Aucune donnée sectorielle disponible.", "delai-empty-table"));
-          return;
-        }
-
-        const table = document.createElement("table");
-        table.className = "delai-top-table";
-        const head = document.createElement("thead");
-        const headings = document.createElement("tr");
-        [["#", "delai-th-rank"], ["Secteur", "delai-th-sector"], ["Montant", "delai-th-mt"], ["Évol. 1 an", "delai-th-yoy"]].forEach(([label, className]) => {
-          const cell = textElement("th", label, className);
-          cell.scope = "col";
-          headings.append(cell);
+      function renderDelaiTopSectorsTable(topSectors, onSectorClick, onSectorHover) {
+        const rows = (topSectors || []).map((sector) => ({
+          ...sector,
+          key: sector.id,
+          value: sector.mt,
+          yoy: sector.mt_yoy,
+        }));
+        renderSectorRanking({
+          containerId: "delaiTopSectorsTable",
+          tableClass: "delai-top-table-reworked",
+          rows,
+          selectedKey: state.delaiSectorKey,
+          polarity: "inverse",
+          valueLabel: "Montant",
+          formatLabel: (row) => row.label,
+          formatValue: formatDelaiCurrency,
+          subLabel: (row) => `${frNumber(row.nb, 0)} accords`,
+          emptyMessage: "Aucune donnée sectorielle disponible.",
+          onHover: onSectorHover,
+          onSelect: (key) => onSectorClick?.(key),
         });
-        head.append(headings);
-        const body = document.createElement("tbody");
-        topSectors.forEach((sector, idx) => {
-          const yoy = sector.mt_yoy;
-          const yoyClass = yoy != null ? (yoy > 0 ? "trend-up" : yoy < 0 ? "trend-down" : "trend-flat") : "trend-none";
-          const yoyText = yoy != null ? `${yoy > 0 ? "+" : ""}${frNumber(yoy, 1)} %` : "—";
-          const shortLabel = sector.label.length > 32 ? `${sector.label.slice(0, 30)}…` : sector.label;
-          const row = document.createElement("tr");
-          row.className = "delai-top-row";
-          row.dataset.sectorId = sector.id;
-          row.title = sector.label;
-          const labelCell = document.createElement("td");
-          labelCell.className = "delai-td-sector";
-          labelCell.append(textElement("span", shortLabel, "delai-sector-name"), textElement("span", `${frNumber(sector.nb, 0)} accords`, "delai-sector-nb mono"));
-          row.append(textElement("td", idx + 1, "delai-td-rank"), labelCell, textElement("td", formatDelaiCurrency(sector.mt), "delai-td-mt mono"), textElement("td", yoyText, `delai-td-yoy mono ${yoyClass}`));
-          row.addEventListener("click", () => {
-            if (sector.id && context.onSectorClick) context.onSectorClick(sector.id);
-          });
-          body.append(row);
-        });
-        table.append(head, body);
-        container.replaceChildren(table);
       }
 
       function renderDelaiModule() {
@@ -235,39 +195,83 @@
           delaiPointWindows.set(rawPoints, points);
         }
 
+        const delaiPanel = document.querySelector(".delai-dashboard-panel");
+        chronoEnsureRailBadge(delaiPanel);
+        chronoSyncScope("delaiChartSvg", `${state.phase}:${state.selectedRegion}:${currentMode}:${currentSectorKey}`);
+
         const latestPoint = points.length ? points[points.length - 1] : null;
         const currentNbEl = document.getElementById("delaiCurrentNb");
         const currentMtEl = document.getElementById("delaiCurrentMt");
+        const kpiBlocks = delaiPanel?.querySelectorAll(".delai-kpi-block") || [];
+        const updateDelaiRail = (pt, isHovering) => {
+          const active = pt || latestPoint;
+          chronoSetScrubPeriod(periodElem, active ? formatDelaiQuarter(active.date) : formatDelaiQuarter(delaiData.latestDate), isHovering);
+          if (active) {
+            if (currentNbEl) currentNbEl.textContent = frNumber(active.nb, 0);
+            if (currentMtEl) currentMtEl.textContent = formatDelaiCurrency(active.mt);
+            updateDelaiTrendElement("delaiCurrentNbYoY", active.nb_yoy);
+            updateDelaiTrendElement("delaiCurrentNbQoQ", active.nb_qoq);
+            updateDelaiTrendElement("delaiCurrentMtYoY", active.mt_yoy);
+            updateDelaiTrendElement("delaiCurrentMtQoQ", active.mt_qoq);
+          } else {
+            if (currentNbEl) currentNbEl.textContent = "—";
+            if (currentMtEl) currentMtEl.textContent = "—";
+            updateDelaiTrendElement("delaiCurrentNbYoY", null);
+            updateDelaiTrendElement("delaiCurrentNbQoQ", null);
+            updateDelaiTrendElement("delaiCurrentMtYoY", null);
+            updateDelaiTrendElement("delaiCurrentMtQoQ", null);
+          }
+          if (kpiBlocks[1]) {
+            let dureeEl = kpiBlocks[1].querySelector(".chrono-delai-duree");
+            if (!dureeEl) {
+              dureeEl = textElement("div", "", "kpi-subnote chrono-delai-duree");
+              kpiBlocks[1].querySelector(".employment-dashboard-level")?.append(dureeEl);
+            }
+            dureeEl.textContent = active?.duree != null ? `Durée moyenne : ${frNumber(active.duree, 1)} mois` : "";
+          }
+          const visiblePts = chronoSlicePoints(points, chronoGetState("delaiChartSvg").preset, "quarter");
+          chronoRenderRangeGauge(kpiBlocks[0], active?.nb, visiblePts, (p) => p.nb, (v) => frNumber(v, 0));
+          chronoRenderRangeGauge(kpiBlocks[1], active?.mt, visiblePts, (p) => p.mt, formatDelaiCurrency);
+        };
+        updateDelaiRail(latestPoint, false);
 
-        if (latestPoint) {
-          if (currentNbEl) currentNbEl.textContent = frNumber(latestPoint.nb, 0);
-          if (currentMtEl) currentMtEl.textContent = formatDelaiCurrency(latestPoint.mt);
-          updateDelaiTrendElement("delaiCurrentNbYoY", latestPoint.nb_yoy);
-          updateDelaiTrendElement("delaiCurrentNbQoQ", latestPoint.nb_qoq);
-          updateDelaiTrendElement("delaiCurrentMtYoY", latestPoint.mt_yoy);
-          updateDelaiTrendElement("delaiCurrentMtQoQ", latestPoint.mt_qoq);
-        } else {
-          if (currentNbEl) currentNbEl.textContent = "—";
-          if (currentMtEl) currentMtEl.textContent = "—";
-          updateDelaiTrendElement("delaiCurrentNbYoY", null);
-          updateDelaiTrendElement("delaiCurrentNbQoQ", null);
-          updateDelaiTrendElement("delaiCurrentMtYoY", null);
-          updateDelaiTrendElement("delaiCurrentMtQoQ", null);
-        }
-
+        const topSectorsMeta = document.getElementById("delaiTopSectorsMeta");
+        if (topSectorsMeta && latestPoint) topSectorsMeta.textContent = formatDelaiQuarter(latestPoint.date);
         const topSectors = (scope.topSectors && scope.topSectors[currentMode]) || [];
-        renderDelaiTopSectorsTable(topSectors, (secId) => {
-          state.delaiSectorKey = secId;
-          renderDelaiModule();
-        });
+        renderDelaiTopSectorsTable(
+          topSectors,
+          (secId) => {
+            state.delaiSectorKey = secId;
+            renderDelaiModule();
+          },
+          (hoveredRow) => {
+            const reg = chronoGhostRegistry.get("delaiChartSvg");
+            if (!reg) return;
+            if (!hoveredRow) { reg.setGhost(null); return; }
+            const rawGhost = modeData[hoveredRow.key] || [];
+            let ghostPts = delaiPointWindows.get(rawGhost);
+            if (!ghostPts) {
+              ghostPts = rawGhost.map(normalizeDelaiPoint);
+              delaiPointWindows.set(rawGhost, ghostPts);
+            }
+            reg.setGhost(hoveredRow, ghostPts, "mt");
+          },
+        );
 
         drawQuarterlyComparisonChart({
           svgId: "delaiChartSvg", tooltipId: "delaiTooltip", points,
+          periodType: "quarter",
+          polarity: "inverse",
+          ghostSeriesIndex: 1,
+          openDataUrl: CHRONO_OPEN_DATA_URLS.delai,
+          sourceText: "Source : Urssaf · Travailleurs indépendants, accords proactifs et sur demande.",
+          extraColumns: [{ key: "duree", label: "Durée moy.", format: (v) => (v != null ? `${frNumber(v, 1)} mois` : "—") }],
+          onHoverPoint: updateDelaiRail,
           description: "Évolution trimestrielle des accords de délais de paiement des travailleurs indépendants",
           scope: sectorLabel,
           series: [
-            { key: "nb", label: "Nombre d'accords", axisLabel: "Nb d'accords", compactAxisLabel: "Accords", color: "var(--accent)", format: (value) => frNumber(value, 0), yoyKey: "nb_yoy" },
-            { key: "mt", label: "Montant accordé", axisLabel: "Montant accordé", compactAxisLabel: "Montant", color: "var(--accent-secondary)", format: formatDelaiCurrency, yoyKey: "mt_yoy" },
+            { key: "nb", label: "Nombre d’accords", axisLabel: "Nb d’accords", compactAxisLabel: "Accords", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
+            { key: "mt", label: "Montant accordé", axisLabel: "Montant accordé", compactAxisLabel: "Montant", color: "#00816D", format: formatDelaiCurrency, pillFormat: formatDelaiCurrency, axisFormat: chronoFormatAxisMillions, yoyKey: "mt_yoy" },
           ],
         });
       }

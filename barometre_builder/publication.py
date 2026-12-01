@@ -10,13 +10,15 @@ import json
 from pathlib import Path
 import re
 
-from .config import ROOT, OUTPUT_PAGES
+from .config import ROOT, OUTPUT_PAGES, REPORT_PAGE
 from .context import BuildContext
 from .dependencies import PAGE_DEPENDENCIES, SCRIPTS
 from .renderers import RENDERERS
+from .renderers.common import read_template
 from .renderers.details import render_region_map
 from .renderers.landing import render_landing_prefetch
 from .security import local_asset_url, script_json, secure_html, validate_html, validate_application_script
+from .studio import STUDIO_DATA_FILES, build_studio_data
 from .topics import TOPICS
 
 
@@ -25,13 +27,18 @@ VENDOR_DIR = Path(__file__).resolve().parent / "vendor"
 APP_SCRIPTS = {"index.html": None, "barometre_bref.html": "assets/js/brief.js",
                "barometre_emploi.html": "assets/js/emploi.js",
                "barometre_entreprises.html": "assets/js/entreprises.js",
-               "barometre_chiffres.html": "assets/js/chiffres.js"}
+               "barometre_chiffres.html": "assets/js/chiffres.js",
+               REPORT_PAGE: "assets/js/report.js"}
 DEFERRED_DATA_SCRIPTS = {topic.page_name: f"assets/js/{topic.key}-data.js" for topic in TOPICS.values()}
 STYLES = {"index.html": "assets/css/landing.css", "barometre_bref.html": "assets/css/shared.css",
           "barometre_emploi.html": "assets/css/details.css",
           "barometre_entreprises.html": "assets/css/details.css",
-          "barometre_chiffres.html": "assets/css/chiffres.css"}
-# Anciens formats acceptés uniquement lors du remplacement d’une publication existante.
+          "barometre_chiffres.html": "assets/css/chiffres.css",
+          REPORT_PAGE: "assets/css/report.css"}
+STUDIO_VENDOR_KEYS = ("jspdf", "svg2pdf", "pdf_fonts")
+STUDIO_LICENSE = "assets/vendor/STUDIO-PDF-LICENSES.txt"
+PRE_REPORT_PAGES = tuple(page for page in OUTPUT_PAGES if page != REPORT_PAGE)
+# Ces agencements plus anciens nécessitent une option explicite.
 PREVIOUS_PAGES = ("index.html", "barometre_bref.html", "barometre_emploi.html", "barometre_entreprises.html")
 LEGACY_PAGES = ("index.html", "barometre_bref.html", "barometre_details.html")
 LEGACY_APP_SCRIPTS = {"index.html": None, "barometre_bref.html": "assets/js/brief.js",
@@ -52,6 +59,25 @@ REGION_MAP_PREFETCH_SCRIPT = re.compile(r'<script id="region-map-prefetch">(.*?)
 
 def vendor_path(name: str) -> str:
     return "assets/vendor/" + SCRIPTS[name].url.rsplit("/", 1)[-1]
+
+
+def studio_report_assets(files: dict[str, bytes]) -> set[str]:
+    """Vérifier que les shards de données et bibliothèques du Studio PDF sont tous présents."""
+    expected_data = set(STUDIO_DATA_FILES)
+    expected_vendor = {vendor_path(name) for name in STUDIO_VENDOR_KEYS} | {STUDIO_LICENSE}
+    expected = expected_data | expected_vendor
+    if not expected.issubset(files):
+        missing = sorted(expected - set(files))
+        raise ValueError(f"Les ressources différées du Studio PDF sont incomplètes : {missing[:5]}.")
+    unexpected_data = [
+        name for name in files
+        if name.startswith("assets/data/") and name not in expected_data
+    ]
+    if unexpected_data:
+        raise ValueError(f"Fichier de données inattendu dans le Studio PDF : {unexpected_data[0]}.")
+    if any(name.startswith("assets/js/report-") or "pdf-lib" in name for name in files):
+        raise ValueError("D’anciennes ressources PDF obsolètes sont encore présentes.")
+    return expected
 
 
 def region_map_asset_path(data: bytes) -> str:
@@ -153,8 +179,14 @@ def assemble_publication(context: BuildContext, source_root: Path = ROOT) -> Pub
         if integrity != dependency.integrity:
             raise ValueError(f"L’empreinte de la bibliothèque {name} est incorrecte.")
         files[vendor_path(name)] = data
-    for name in ("D3-LICENSE", "GSAP-NOTICE.txt"):
+    for name in ("D3-LICENSE", "GSAP-NOTICE.txt", Path(STUDIO_LICENSE).name):
         files["assets/vendor/" + name] = (VENDOR_DIR / name).read_bytes()
+
+    _, studio_data_assets = build_studio_data(source_root)
+    if set(studio_data_assets) != set(STUDIO_DATA_FILES):
+        raise ValueError("Le générateur du Studio PDF a fourni un jeu de données inattendu.")
+    files.update(studio_data_assets)
+    lazy_report_assets = sorted(studio_report_assets(files))
 
     pages = {}
     for page_name in OUTPUT_PAGES:
@@ -224,7 +256,8 @@ def assemble_publication(context: BuildContext, source_root: Path = ROOT) -> Pub
         files[page_name] = html.encode("utf-8")
 
     manifest = {
-        "version": 3, "pages": list(OUTPUT_PAGES), "media": media, "region_map": region_map,
+        "version": 5, "pages": list(OUTPUT_PAGES), "media": media, "region_map": region_map,
+        "report_assets": lazy_report_assets,
         "scripts": {name: list(expected_scripts(name, region_map=region_map)) for name in OUTPUT_PAGES},
         "styles": STYLES,
         "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
@@ -247,13 +280,19 @@ def publication_path(value: str, *, allow_legacy: bool = False) -> str:
 def validate_publication(files: dict[str, bytes], *, allow_legacy: bool = False) -> dict:
     """Valider le manifeste, les octets, les scripts et toutes les références locales."""
     manifest = json.loads(files[MANIFEST_NAME])
-    known_layouts = (OUTPUT_PAGES, PREVIOUS_PAGES, LEGACY_PAGES) if allow_legacy else (OUTPUT_PAGES,)
-    pages = next((layout for layout in known_layouts if manifest.get("pages") == list(layout)), None)
     version = manifest.get("version")
-    if pages is None or version not in (1, 2, 3) or (version > 1 and pages != OUTPUT_PAGES):
+    if type(version) is not int:
+        raise ValueError("Le manifeste de publication est invalide.")
+    known_layouts = {1: (PRE_REPORT_PAGES,), 2: (PRE_REPORT_PAGES,),
+                     3: (PRE_REPORT_PAGES,), 5: (OUTPUT_PAGES,)}
+    if allow_legacy:
+        known_layouts[1] += (PREVIOUS_PAGES, LEGACY_PAGES)
+        known_layouts[4] = (OUTPUT_PAGES,)
+    pages = next((layout for layout in known_layouts.get(version, ()) if manifest.get("pages") == list(layout)), None)
+    if pages is None:
         raise ValueError("Le manifeste de publication est invalide.")
     region_map = None
-    if version == 3:
+    if version >= 3:
         region_map = manifest.get("region_map")
         if not isinstance(region_map, str) or region_map not in files or region_map_asset_path(files[region_map]) != region_map:
             raise ValueError("La carte des régions est absente ou son empreinte ne correspond pas.")
@@ -277,15 +316,27 @@ def validate_publication(files: dict[str, bytes], *, allow_legacy: bool = False)
         if record != {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}:
             raise ValueError(f"La ressource {name} est absente ou altérée.")
     for name, dependency in SCRIPTS.items():
+        if name in STUDIO_VENDOR_KEYS and version < 5:
+            continue
         actual = "sha384-" + base64.b64encode(hashlib.sha384(files[vendor_path(name)]).digest()).decode("ascii")
         if actual != dependency.integrity:
             raise ValueError(f"La bibliothèque {name} a été altérée.")
+    if version == 5:
+        if manifest.get("report_assets") != sorted(studio_report_assets(files)):
+            raise ValueError("Le manifeste ne correspond pas aux ressources du Studio PDF.")
+    elif version == 4:
+        legacy_assets = manifest.get("report_assets")
+        if not isinstance(legacy_assets, list) or not legacy_assets or not set(legacy_assets).issubset(files):
+            raise ValueError("Le manifeste v4 ne correspond pas aux ressources du rapport.")
+    elif "report_assets" in manifest:
+        raise ValueError("Le manifeste contient des ressources du rapport inattendues.")
     for page_name in pages:
         expected = tuple(scripts[page_name])
         html = files[page_name].decode("utf-8")
         late_scripts = late_detail_scripts(page_name) if region_map else ()
         validate_html(html, page_name, local_scripts=expected, deferred_scripts=late_scripts)
-        if secure_html(strip_security_metadata(html), page_name, local_scripts=True) != html:
+        if secure_html(strip_security_metadata(html), page_name, local_scripts=True,
+                       data_fonts=(page_name == REPORT_PAGE and version >= 5)) != html:
             raise ValueError("La politique de sécurité ne correspond pas aux scripts.")
         data_script = DEFERRED_DATA_SCRIPTS.get(page_name) if version >= 2 else None
         data_sources = DEFERRED_DATA_SOURCE.findall(html)

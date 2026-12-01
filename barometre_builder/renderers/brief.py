@@ -4,16 +4,16 @@ from textwrap import indent
 from ..dependencies import PAGE_DEPENDENCIES, script_tags
 from ..security import ERROR_NOTICE, dependency_guard, local_asset_url, script_json, secure_html
 from .common import read_template, render_template
-from .topic_header import render_topic_header
+from .topic_header import render_topic_header, render_topic_header_dock
 
 
 BRIEF_TOPICS = (
     ("chiffres", "", "Suivez les rémunérations, les impayés de cotisations et les intentions d’embauche en France et dans les régions."),
-    ("entreprises", "dpae pcol", "Suivez les embauches déclarées et les difficultés des entreprises."),
-    ("emploi", "payroll headcount", "Suivez les effectifs et les rémunérations du secteur privé."),
+    ("entreprises", "pcol jobs dpae trar90 delai delaiAmount", "Suivez les procédures collectives, les embauches déclarées, les impayés et les délais de paiement des entreprises."),
+    ("emploi", "payroll headcount auto", "Suivez les effectifs, les rémunérations du secteur privé et les travailleurs indépendants."),
 )
 
-HOME_LINK = '<a class="topic-header-home" href="index.html"><span aria-hidden="true">←</span> Retour à l’accueil</a>'
+BRIEF_DOCK = render_topic_header_dock()
 
 
 def render_brief(context) -> str:
@@ -28,7 +28,7 @@ def render_brief(context) -> str:
             topic,
             logo_path="Assets/logo/Urssaf.svg",
             meta=context.boot["meta"],
-            action_html=HOME_LINK,
+            action_html=BRIEF_DOCK,
             description=description,
         )
         hidden = "" if topic == "chiffres" else " hidden"

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Studio PDF du Baromètre économique Urssaf : configurez vos territoires, secteurs et indicateurs, prévisualisez chaque page A4 et exportez votre rapport vectoriel.">
+  <title>Studio PDF · Baromètre économique Urssaf</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>__REPORT_CSS__</style>
+</head>
+<body>
+  <a class="skip-link" href="#studioMain">Aller à la configuration du rapport</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <div id="headerLogo" class="brand-logo-wrap">
+          <img class="brand-logo" src="Assets/logo/Urssaf.svg" alt="Urssaf — Au service de notre protection sociale" width="199" height="55">
+        </div>
+        <div class="brand-divider" aria-hidden="true"></div>
+        <div class="brand-title">
+          Panorama économique
+          <span class="brand-sub">Les chiffres de vos territoires · Studio PDF</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="edition-meta" id="headerEdition">Chargement…</div>
+        <div class="topbar-dock" role="group" aria-label="Navigation">
+          <a class="topbar-dock-link" href="index.html">
+            <svg class="topbar-dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/>
+            </svg>
+            <span>Accueil</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero-band">
+    <div class="hero-inner">
+      <div>
+        <h1>Transformez vos données Open urssaf en <span class="highlight-word">rapport PDF.</span></h1>
+      </div>
+      <p class="hero-lead">
+        <strong>Multi-régions, multi-secteurs et multi-indicateurs.</strong>
+        Configurez votre périmètre, contrôlez chaque planche A4 en direct puis téléchargez le PDF vectoriel.
+      </p>
+    </div>
+  </section>
+
+  <main class="studio-grid" id="studioMain" tabindex="-1">
+    <aside class="panel panel-config" aria-label="Paramètres du rapport">
+      <div class="panel-sticky-top">
+        <div class="panel-head-row">
+          <h2 class="panel-title">Configurer le périmètre</h2>
+          <button type="button" class="btn-reset" id="btnResetAll" title="Revenir à France entière / Tous secteurs / Tous indicateurs">Réinitialiser</button>
+        </div>
+        <button type="button" class="btn-primary" id="btnExportPdf">
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 3v5h5M12 10.5v6m-2.5-2.5L12 16.5l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="btn-spinner" aria-hidden="true" hidden></span>
+          <span class="btn-label">Télécharger le PDF</span>
+          <span class="btn-page-badge" id="btnPageBadge">—</span>
+        </button>
+        <div class="status-line" id="statusMsg" role="status" aria-live="polite" hidden></div>
+        <noscript><p class="status-line">Activez JavaScript pour configurer et télécharger le rapport PDF.</p></noscript>
+      </div>
+
+      <div class="panel-scroll">
+        <div class="filter-block">
+          <div class="filter-head">
+            <h3>Territoires</h3>
+            <span class="count-pill" id="regionCountBadge">France</span>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-btn" id="presetFR">France entière</button>
+            <button type="button" class="preset-btn" id="presetMetro">Métropole (13)</button>
+            <button type="button" class="preset-btn" id="presetDrom">DROM (4)</button>
+          </div>
+          <input type="search" class="search-input" id="regionSearch" placeholder="Filtrer une région (ex. Bretagne, IDF)…" autocomplete="off" aria-label="Filtrer une région">
+          <div class="opt-scroll" id="regionOptions" role="group" aria-label="Territoires"></div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-head">
+            <h3>Secteurs &amp; branches NA28i</h3>
+            <span class="count-pill" id="sectorCountBadge">Tous</span>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-btn" id="presetAllSec">Tous secteurs</button>
+          </div>
+          <input type="search" class="search-input" id="sectorSearch" placeholder="Filtrer un secteur (ex. Industrie, GS1, FZ)…" autocomplete="off" aria-label="Filtrer un secteur">
+          <div class="opt-scroll" id="sectorOptions" role="group" aria-label="Secteurs et activités"></div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-head">
+            <h3>Indicateurs du Baromètre</h3>
+            <span class="count-pill" id="indicatorCountBadge">10 / 10</span>
+          </div>
+          <div class="preset-row">
+            <button type="button" class="preset-btn" id="presetBaroAll">Baromètre complet</button>
+            <button type="button" class="preset-btn" id="presetCatChiffres">Chiffres du mois</button>
+            <button type="button" class="preset-btn" id="presetCatEntreprises">Santé entreprises</button>
+            <button type="button" class="preset-btn" id="presetCatEmploi">Conjoncture emploi</button>
+          </div>
+
+          <div class="ind-group" data-cat="chiffres">
+            <div class="ind-group-head">
+              <span><i class="cat-dot"></i>01 · Les chiffres du mois</span>
+              <button type="button" class="mini-link-btn" data-cat-toggle="chiffres">Tout / Aucun</button>
+            </div>
+            <div class="ind-grid">
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="ms_mens" checked>
+                <span class="ind-dot" style="background:#1c59c2;"></span>
+                <span><strong>Masse salariale mensuelle</strong><small>Mensuel brut · Régions couvertes</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="trar90" checked>
+                <span class="ind-dot" style="background:#e62b8a;"></span>
+                <span><strong>Taux d’impayés à 90 jours</strong><small>Mensuel CVS · NACE 88 / 28 / 5</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="dpae_mens" checked>
+                <span class="ind-dot" style="background:#00816d;"></span>
+                <span><strong>DPAE (CDI et CDD &gt; 1 mois)</strong><small>Mensuel · FR CVS &amp; régions</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="ind-group" data-cat="entreprises">
+            <div class="ind-group-head">
+              <span><i class="cat-dot"></i>02 · Santé des entreprises</span>
+              <button type="button" class="mini-link-btn" data-cat-toggle="entreprises">Tout / Aucun</button>
+            </div>
+            <div class="ind-grid">
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="pcol" checked>
+                <span class="ind-dot" style="background:#b32340;"></span>
+                <span><strong>Procédures &amp; emplois menacés</strong><small>Trim. · NACE 17 · SJ / RJ / LJ</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="delai" checked>
+                <span class="ind-dot" style="background:#c95416;"></span>
+                <span><strong>Délais de paiement indépendants</strong><small>Trim. · NACE 17 · Proactifs / demande</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="dpae_all" checked>
+                <span class="ind-dot" style="background:#00816d;"></span>
+                <span><strong>DPAE · Tous contrats</strong><small>Mensuel · CDI, CDD longs &amp; courts</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="trar_3h" checked>
+                <span class="ind-dot" style="background:#e62b8a;"></span>
+                <span><strong>Taux d’impayés (3 horizons)</strong><small>Mensuel · Fin de mois, +30j, +90j</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="ind-group" data-cat="emploi">
+            <div class="ind-group-head">
+              <span><i class="cat-dot"></i>03 · Conjoncture de l’emploi</span>
+              <button type="button" class="mini-link-btn" data-cat-toggle="emploi">Tout / Aucun</button>
+            </div>
+            <div class="ind-grid">
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="eff" checked>
+                <span class="ind-dot" style="background:#1c59c2;"></span>
+                <span><strong>Effectifs salariés (CVS)</strong><small>Trim. · NA28i &amp; départements</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="pay" checked>
+                <span class="ind-dot" style="background:#e62b8a;"></span>
+                <span><strong>Masse salariale trim. (CVS)</strong><small>Trim. · Assiette &amp; cumul annuel</small></span>
+              </label>
+              <label class="ind-card">
+                <input type="checkbox" name="indicator" value="auto" checked>
+                <span class="ind-dot" style="background:#4f46e5;"></span>
+                <span><strong>Auto-entrepreneurs &amp; dép.</strong><small>Trim. · Actifs éco./adm. &amp; CA déclaré</small></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-block">
+          <div class="filter-head">
+            <h3>Options du rapport</h3>
+          </div>
+          <div class="ind-grid">
+            <label class="ind-card">
+              <input type="checkbox" id="optSeasonal" checked>
+              <span class="ind-dot" style="background:#00816d;"></span>
+              <span><strong>Comparaison Brut vs CVS</strong><small>Amplitude saisonnière (page 2)</small></span>
+            </label>
+            <label class="ind-card">
+              <input type="checkbox" id="optMatrix" checked>
+              <span class="ind-dot" style="background:#4f46e5;"></span>
+              <span><strong>Matrice croisée &amp; départements</strong><small>Régions × secteurs &amp; dynamique départementale</small></span>
+            </label>
+            <label class="ind-card">
+              <input type="checkbox" id="optNa28Ref" checked>
+              <span class="ind-dot" style="background:#0f766e;"></span>
+              <span><strong>Emploi &amp; masse salariale (NA28i)</strong><small>Tableau détaillé des branches actives</small></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel panel-preview" aria-label="Aperçu du rapport">
+      <div class="preview-head">
+        <div class="scope-pills">
+          <div class="scope-pill"><span>Territoires : </span><strong id="summaryScopeReg">—</strong></div>
+          <div class="scope-pill"><span>Secteurs : </span><strong id="summaryScopeSec">—</strong></div>
+          <div class="scope-pill"><span>Indicateurs : </span><strong id="summaryScopeInd">—</strong></div>
+          <div class="scope-pill scope-pill-pages"><strong id="summaryPageCount">—</strong></div>
+        </div>
+        <span class="preview-date-note" id="kpiPreviewNote"></span>
+      </div>
+
+      <div class="active-chips" id="activeChips" hidden></div>
+
+      <div class="preview-toolbar" id="previewToolbar">
+        <div class="page-tabs" id="pageTabs" role="tablist" aria-label="Pages du rapport"></div>
+        <div class="preview-nav-btns">
+          <button type="button" class="btn-mini" id="btnPrevPage" title="Page précédente (←)">← Préc.</button>
+          <span class="page-counter" id="pageCounter">1 / 12</span>
+          <button type="button" class="btn-mini" id="btnNextPage" title="Page suivante (→)">Suiv. →</button>
+          <button type="button" class="btn-mini btn-view-toggle" id="btnViewMode" aria-pressed="false">Toutes les pages</button>
+        </div>
+      </div>
+
+      <div class="preview-stage-wrap">
+        <div class="preview-stage" id="previewStage"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <div class="studio-footer-inner">
+      <span>Données Opendata issues de la DSN et des directions métiers · France hors Mayotte</span>
+      <span>Panorama économique · Studio PDF</span>
+    </div>
+  </footer>
+
+  <script>__REPORT_SCRIPT__</script>
+</body>
+</html>

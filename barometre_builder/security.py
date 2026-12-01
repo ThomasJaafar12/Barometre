@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 import re
 from urllib.parse import unquote, urlsplit
 
+from .config import REPORT_PAGE
 from .dependencies import PAGE_DEPENDENCIES, SCRIPTS
 from .utils import dump_json
 
@@ -64,7 +65,7 @@ def dependency_guard(names: tuple[str, ...], *, check_now: bool = True) -> str:
 ERROR_NOTICE = '<p id="dependencyError" role="alert" hidden>Les graphiques ne peuvent pas être chargés. Vérifiez votre connexion puis rechargez la page.</p>'
 
 
-def secure_html(html: str, page_name: str, *, local_scripts: bool = False) -> str:
+def secure_html(html: str, page_name: str, *, local_scripts: bool = False, data_fonts: bool | None = None) -> str:
     """Calculer les empreintes sur les octets finaux, avant toute écriture."""
     hashes = []
     for match in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", html, flags=re.S | re.I):
@@ -75,12 +76,13 @@ def secure_html(html: str, page_name: str, *, local_scripts: bool = False) -> st
         hashes.insert(0, "'self'")
     else:
         hashes.extend(f"'{SCRIPTS[name].integrity}'" for name in PAGE_DEPENDENCIES[page_name])
+    use_data_fonts = (page_name == REPORT_PAGE) if data_fonts is None else data_fonts
     policy = "; ".join([
         "default-src 'none'",
         "script-src " + (" ".join(hashes) if hashes else "'none'"),
         "script-src-attr 'none'",
         "style-src " + ("'self' " if local_scripts else "") + "'unsafe-inline' https://fonts.googleapis.com",
-        "font-src https://fonts.gstatic.com",
+        "font-src https://fonts.gstatic.com data:" if use_data_fonts else "font-src https://fonts.gstatic.com",
         "img-src 'self' data:",
         "media-src 'self'",
         "connect-src 'none'",

@@ -99,14 +99,33 @@
         document.getElementById(config.chartTitleId).textContent = `${metric.heading} ${periodLabel} : niveau et évolution en ${scopeLabel()}.`;
         document.getElementById(config.legendLineId).textContent = metric.legendLine;
         document.getElementById(config.scopeId).textContent = selectedSeries.label;
-        document.getElementById(config.periodId).textContent = periodLabel;
-        document.getElementById(config.periodId).dateTime = lastPoint.date;
-        document.getElementById(config.currentLevelId).textContent = metric.summaryLevel(lastPoint[metric.levelKey]);
-        renderEmploymentTrend(config.currentYoYId, lastPoint[metric.yoyKey]);
-        renderEmploymentTrend(config.currentQoQId, lastPoint[metric.qoqKey]);
-        document.getElementById(config.interpretationId).textContent = employmentInterpretation(lastPoint, metric);
+        const empPanel = document.getElementById(config.currentLevelId)?.closest(".employment-dashboard-panel");
+        chronoEnsureRailBadge(empPanel);
+        chronoSyncScope(config.chartSvgId, `${state.phase}:${state.selectedRegion}:${config.metricKey}:${state[config.seriesStateKey]}`);
+        const statsWrap = empPanel?.querySelector(".employment-dashboard-stats");
+        const updateEmploymentRail = (pt, isHovering) => {
+          const active = pt || lastPoint;
+          const periodEl = document.getElementById(config.periodId);
+          chronoSetScrubPeriod(periodEl, active ? quarterLabel(active.date) : "—", isHovering);
+          if (periodEl && active) periodEl.dateTime = active.date;
+          document.getElementById(config.currentLevelId).textContent = metric.summaryLevel(active?.[metric.levelKey]);
+          renderEmploymentTrend(config.currentYoYId, active?.[metric.yoyKey], "standard");
+          renderEmploymentTrend(config.currentQoQId, active?.[metric.qoqKey], "standard");
+          document.getElementById(config.interpretationId).textContent = employmentInterpretation(active, metric);
+          const visiblePts = chronoSlicePoints(points, chronoGetState(config.chartSvgId).preset, "quarter");
+          chronoRenderRangeGauge(empPanel, active?.[metric.levelKey], visiblePts, (p) => p[metric.levelKey], metric.summaryLevel, statsWrap);
+        };
+        updateEmploymentRail(lastPoint, false);
 
-        drawEmploymentChart(config, points, metric);
+        drawEmploymentChart({
+          ...config,
+          periodType: "quarter",
+          polarity: "standard",
+          scopeText: `${scopeLabel()} · ${selectedSeries.label}`,
+          openDataUrl: CHRONO_OPEN_DATA_URLS[config.metricKey === "effectifs_cvs" ? "effectifs" : "masse"],
+          sourceText: "Source : Urssaf · Données corrigées des variations saisonnières (CVS).",
+          onHoverPoint: updateEmploymentRail,
+        }, points, metric);
       }
 
       function renderMissingEmploymentBlock(config, metric) {
@@ -142,9 +161,18 @@
         renderSectorRanking({
           containerId: config.rankingTableId,
           rows: employmentLatestSectorRows(scope, metric).slice(0, 5),
+          selectedKey: state[config.seriesStateKey],
+          polarity: "standard",
           valueLabel: metric.key === "effectifs_cvs" ? "Effectifs" : "Masse",
           formatValue: (value) => sectorTreemapMetricFormatter(metric.key, value),
           emptyMessage: "Aucune donnée sectorielle sur ce trimestre.",
+          onHover: (hoveredRow) => {
+            const reg = chronoGhostRegistry.get(config.chartSvgId);
+            if (!reg) return;
+            if (!hoveredRow) { reg.setGhost(null); return; }
+            const rawPts = scope.series?.[hoveredRow.key]?.points || [];
+            reg.setGhost(hoveredRow, rawPts, metric.levelKey);
+          },
           onSelect: (key) => {
             state[config.seriesStateKey] = key;
             renderRegionalEmploymentBlock(config);
@@ -263,7 +291,7 @@
         BZ: "Industries extractives",
       };
 
-      function drawSectorTreemapLabel(tile, leaf, metricKey) {
+      function drawSectorTreemapLabel(tile, leaf, metricKey, ink = "#0F1E36") {
         const width = leaf.x1 - leaf.x0;
         const height = leaf.y1 - leaf.y0;
         const inset = Math.min(14, Math.max(6, Math.min(width, height) * 0.09));
@@ -276,6 +304,7 @@
           .attr("aria-hidden", "true")
           .append("xhtml:div")
           .attr("class", `employment-treemap-content${compact ? " is-compact" : ""}`)
+          .style("color", ink)
           .style("--treemap-label-size", `${compact ? 11 : Math.min(18, width / 12)}px`)
           .style("--treemap-value-size", `${compact ? 18 : Math.min(30, width / 7)}px`)
           .style("--treemap-yoy-size", `${compact ? 9.5 : 11}px`);
@@ -390,17 +419,14 @@
         rootSvg.style("display", null);
         const previousViewBox = rootSvg.attr("viewBox");
         const { width, height } = sectorTreemapDimensions(shell);
-        const padding = width < 640 ? 10 : 14;
-        const color = treemapVariationColorScale(rows, (row) => row.yoy);
+        const padding = width < 640 ? 6 : 8;
+        const scaleInfo = treemapVariationScaleInfo();
+        const totalValue = d3.sum(rows, (row) => row.value);
         const latestDate = rows[0].date;
         const layoutRows = sectorTreemapLayoutRows(rows, width - padding * 2, height - padding * 2);
 
         meta.textContent = `${scopeLabel()} / ${quarterLabel(latestDate)}`;
-        legend.replaceChildren(...treemapVariationLegend({
-          negative: "Repli annuel",
-          positive: "Hausse annuelle",
-          missing: rows.some((row) => !Number.isFinite(row.yoy)) ? "GA indisponible" : null,
-        }));
+        legend.replaceChildren(...treemapVariationLegend());
         rootSvg.attr("viewBox", `0 0 ${width} ${height}`);
         rootSvg.append("title").attr("id", "employmentTreemapTitleSvg")
           .text(`Composition sectorielle des ${metric.label.toLowerCase()} en ${scopeLabel()}`);
@@ -431,28 +457,15 @@
           .attr("width", (leaf) => Math.max(0, leaf.x1 - leaf.x0))
           .attr("height", (leaf) => Math.max(0, leaf.y1 - leaf.y0))
           .attr("rx", 8)
-          .attr("fill", (leaf) => color(leaf.data.yoy))
+          .attr("fill", (leaf) => scaleInfo.styleFor(leaf.data.yoy).hex)
           .attr("stroke", "rgba(255,255,255,0.9)")
           .attr("stroke-width", 1)
           .attr("vector-effect", "non-scaling-stroke");
 
         leaves.each(function(leaf) {
-          drawSectorTreemapLabel(d3.select(this), leaf, metricKey);
+          drawSectorTreemapLabel(d3.select(this), leaf, metricKey, scaleInfo.styleFor(leaf.data.yoy).ink);
         });
 
-        const tooltipOverline = tooltipNode.querySelector(".tooltip-overline");
-        const tooltipBody = tooltipNode.querySelector(".tooltip-body");
-        const tooltipTitle = textElement("div", "", "employment-treemap-tooltip-title");
-        const tooltipMetrics = document.createElement("div");
-        tooltipMetrics.className = "employment-treemap-tooltip-metrics";
-        const tooltipLevel = document.createElement("div");
-        const tooltipAnnual = document.createElement("div");
-        const tooltipLevelValue = textElement("strong", "", "employment-treemap-tooltip-value");
-        const tooltipAnnualValue = textElement("strong", "", "employment-treemap-tooltip-value");
-        tooltipLevel.append(textElement("span", metric.label), tooltipLevelValue);
-        tooltipAnnual.append(textElement("span", "Glissement annuel"), tooltipAnnualValue);
-        tooltipMetrics.append(tooltipLevel, tooltipAnnual);
-        tooltipBody.replaceChildren(tooltipTitle, tooltipMetrics);
         let tooltipKey = null;
         let tooltipWidth = 0;
         let tooltipHeight = 0;
@@ -467,10 +480,23 @@
           const shellBounds = shell.getBoundingClientRect();
           if (tooltipKey !== row.key) {
             tooltipKey = row.key;
-            tooltipOverline.textContent = `${row.naceCode} · ${quarterLabel(row.date)}`;
-            tooltipTitle.textContent = sectorTreemapTrimLabel(row.label);
-            tooltipLevelValue.textContent = sectorTreemapMetricFormatter(metricKey, row.value);
-            tooltipAnnualValue.textContent = sectorTreemapAnnualFormatter(row.yoy);
+            const hasYoy = Number.isFinite(row.yoy);
+            const binIndex = scaleInfo.binFor(row.yoy);
+            const sem = evaluateAnalyticalSentiment({ value: row.yoy, change: row.yoy, polarity: "higher-better", binIndex });
+            const share = totalValue > 0 ? row.value / totalValue * 100 : null;
+            buildAnalyticalTooltipContent(tooltipNode, {
+              overline: `${row.naceCode} · ${quarterLabel(row.date)}`,
+              title: sectorTreemapTrimLabel(row.label),
+              metricLabel: metric.label,
+              valueText: sectorTreemapMetricFormatter(metricKey, row.value),
+              deltaText: hasYoy ? `${sem.arrow ? `${sem.arrow} ` : ""}${sectorTreemapAnnualFormatter(row.yoy)} / 1 an` : "",
+              hasValue: true,
+              sentiment: sem.sentiment,
+              stops: scaleInfo.stops,
+              binIndex,
+              contextLabel: metricKey === "masse_cvs" ? "Part de la masse" : "Part des effectifs",
+              contextValue: Number.isFinite(share) ? formatPercent(share) : null,
+            });
             tooltipWidth = tooltipNode.offsetWidth;
             tooltipHeight = tooltipNode.offsetHeight;
           }
@@ -493,7 +519,10 @@
 
         bindVizTooltip(leaves, {
           label: ({ data: row }) => `${sectorTreemapTrimLabel(row.label)}. ${metric.label} : ${sectorTreemapMetricFormatter(metricKey, row.value)}. Glissement annuel : ${sectorTreemapAnnualFormatter(row.yoy)}. ${quarterLabel(row.date)}.`,
-          show: (position, leaf) => showTreemapTooltip(position, leaf.data),
+          show: (position, leaf, element) => {
+            if (element) d3.select(element).raise();
+            showTreemapTooltip(position, leaf.data);
+          },
           hide: hideTreemapTooltip,
           enabled: () => !interacting,
         });

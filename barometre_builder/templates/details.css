@@ -724,11 +724,12 @@
       position: relative;
       overflow: hidden;
       min-height: 0;
-      gap: 18px;
-      padding: 22px;
+      gap: 14px;
+      padding: 20px 22px 18px;
       background: #FFFFFF;
-      border: 1px solid #D4DEE9;
-      box-shadow: 0 16px 42px rgba(11,29,58,0.08);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
       color: rgb(7, 23, 47);
     }
     .employment-treemap-card .employment-treemap-panel::before {
@@ -814,13 +815,11 @@
       position: relative;
       z-index: 1;
       min-height: 0;
-      border-radius: 22px;
+      border-radius: 10px;
       overflow: hidden;
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.92)),
-        #FFFFFF;
-      border: 1px solid #E2E8F0;
-      box-shadow: inset 0 1px 0 #FFFFFF;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
     }
     .employment-treemap-shell svg {
       width: 100%;
@@ -853,9 +852,11 @@
       transition: stroke 150ms ease, stroke-width 150ms ease;
     }
     .employment-treemap-tile.is-viz-tooltip-active rect,
+    .employment-treemap-tile:hover rect,
     .employment-treemap-tile:focus-visible rect {
-      stroke: #17243A;
-      stroke-width: 1.8px;
+      stroke: #0B1D3A;
+      stroke-width: 2.4px;
+      filter: drop-shadow(0 5px 12px rgba(11, 29, 58, 0.22));
     }
     .employment-treemap-content {
       --treemap-type-scale: 1;
@@ -864,7 +865,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      color: #122139;
+      color: #0F1E36;
       pointer-events: none;
       text-shadow: none;
       text-size-adjust: none;
@@ -900,6 +901,9 @@
     .employment-treemap-legend {
       position: relative;
       z-index: 2;
+      gap: 8px 16px;
+      font-size: 12.5px;
+      color: #354C64;
     }
     .employment-treemap-card .legend-chip {
       color: #64748B;
@@ -911,36 +915,132 @@
       border-radius: 999px;
       border: none;
     }
-    .employment-treemap-swatch.is-negative { background: var(--employment-treemap-negative, #ED4766); }
-    .employment-treemap-swatch.is-neutral { background: var(--employment-treemap-neutral, #F6C65B); }
-    .employment-treemap-swatch.is-positive { background: var(--employment-treemap-positive, #10AD8D); }
+    .employment-treemap-swatch.is-negative { background: var(--employment-treemap-negative, #C81E45); }
+    .employment-treemap-swatch.is-neutral { background: var(--employment-treemap-neutral, #F6D98B); }
+    .employment-treemap-swatch.is-positive { background: var(--employment-treemap-positive, #0B7A67); }
     .employment-treemap-swatch.is-unknown { background: #E2E8F0; }
     .employment-treemap-shell .employment-treemap-tooltip {
-      width: 300px;
-      min-width: 0;
+      width: 282px;
+      min-width: 248px;
       max-width: calc(100% - 24px);
-      padding: 16px;
-      border: 1px solid #DCE3EC;
+      padding: 12px 14px;
+      border: 1px solid #CBD5E1;
       border-radius: 12px;
       background: #FFFFFF;
-      color: #17243A;
-      box-shadow: 0 10px 28px rgba(15,23,42,0.10);
+      color: #0B1D3A;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       transform: none;
-      transition: opacity 140ms ease;
+      transition: opacity 90ms ease;
     }
-    .employment-treemap-tooltip .tooltip-overline {
-      color: #728096;
-      font: 500 10px / 1.4 "IBM Plex Mono", monospace;
-      letter-spacing: 0.04em;
-      text-transform: none;
+    .viz-analytical-tooltip {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 95;
+      min-width: 248px;
+      max-width: min(300px, calc(100vw - 24px));
+      padding: 12px 14px;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: #0B1D3A;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 90ms ease;
+      font-family: "Manrope", "Inter", sans-serif;
     }
-    .employment-treemap-tooltip .tooltip-body { margin-top: 8px; }
-    .employment-treemap-tooltip-title { color: #17243A; font: 700 13px / 1.4 "Manrope", sans-serif; }
-    .employment-treemap-tooltip-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #E9EDF2; }
-    .employment-treemap-tooltip-metrics span { display: block; color: #728096; font: 400 10px / 1.4 "Manrope", sans-serif; }
-    .employment-treemap-tooltip-metrics .employment-treemap-tooltip-value { display: block; margin-top: 4px; color: #17243A; font: 750 19px / 1.2 "Manrope", sans-serif; letter-spacing: -0.025em; }
+    .viz-analytical-tooltip.is-visible {
+      opacity: 1;
+    }
+    .viz-tt-overline {
+      font: 700 10px / 1.35 "IBM Plex Mono", monospace;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #64748B;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .viz-tt-title {
+      margin-top: 2px;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      color: #0B1D3A;
+    }
+    .viz-tt-grid {
+      margin-top: 9px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .viz-tt-kpi-label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748B;
+      margin-bottom: 2px;
+    }
+    .viz-tt-kpi-val {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #0B1D3A;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .viz-tt-kpi-val.is-missing-txt {
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .viz-tt-delta {
+      font: 700 12px / 1.2 "IBM Plex Mono", monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .viz-tt-delta.is-favorable { color: #0B7A67; }
+    .viz-tt-delta.is-unfavorable { color: #C81E45; }
+    .viz-tt-delta.is-neutral { color: #B45309; }
+    .viz-tt-sub {
+      margin-top: 9px;
+      padding-top: 7px;
+      border-top: 1px solid #E2E8F0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+    .viz-tt-sub strong {
+      color: #0B1D3A;
+      font-weight: 700;
+    }
+    .viz-tt-gauge {
+      margin-top: 9px;
+      padding-top: 2px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+    .viz-tt-gauge-seg {
+      height: 6px;
+      border-radius: 999px;
+      opacity: 0.28;
+    }
+    .viz-tt-gauge-seg.is-active {
+      height: 9px;
+      opacity: 1;
+      outline: 2px solid #0B1D3A;
+      outline-offset: 1px;
+    }
     .employment-legend,
     .employment-note-card {
       position: relative;
@@ -2911,7 +3011,7 @@
 
     .geo-control {
       justify-self: end;
-      max-width: min(100%, 320px);
+      max-width: min(100%, 360px);
       font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
@@ -2984,10 +3084,11 @@
       position: relative;
       z-index: 2;
       min-width: 0;
-      max-width: 226px;
+      max-width: 260px;
+      padding-block: 1px;
       color: #FFFFFF;
       font-size: 14px;
-      line-height: 1;
+      line-height: 1.35;
       font-weight: 800;
       letter-spacing: -0.025em;
       white-space: nowrap;
@@ -3314,7 +3415,7 @@
       }
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 1080px) {
       .geo-control {
         justify-self: start;
       }
@@ -3534,8 +3635,10 @@
       min-height: 0;
       color: rgb(7, 23, 47);
       background: #FFFFFF;
-      border-color: #D4DEE9;
-      box-shadow: 0 16px 42px rgba(11,29,58,0.08);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 20px 22px 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
     }
     .story .employment-treemap-card .employment-title strong {
       color: rgb(7, 23, 47);
@@ -3561,11 +3664,9 @@
       text-shadow: none;
     }
     .story .employment-treemap-card .employment-treemap-shell {
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,250,252,0.92)),
-        #FFFFFF;
-      border-color: #E2E8F0;
-      box-shadow: inset 0 1px 0 #FFFFFF;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
     }
     .story .employment-treemap-card .employment-treemap-shell,
     .story .employment-treemap-card .employment-treemap-shell svg {
@@ -4827,25 +4928,22 @@
     .trar-history-column {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      padding: 18px;
+      gap: 12px;
+      padding: 20px 22px 18px;
       border-radius: 14px;
       border: 1px solid #E2E8F0;
-      background: #F8FAFC;
-      min-width: 0;
-    }
-
-    .trar-history-column {
       background: #FFFFFF;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      min-width: 0;
     }
 
     .trar-map-shell {
       position: relative;
       flex: 1 0 auto;
-      min-height: clamp(240px, 62vw, 430px);
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-radius: 12px;
+      min-height: clamp(240px, 48vw, 380px);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
       overflow: hidden;
     }
 
@@ -4860,25 +4958,26 @@
     .trar-map-department {
       stroke: #FFFFFF;
       stroke-width: 1.5px;
-      transition: fill 180ms ease, stroke 160ms ease, stroke-width 160ms ease, opacity 160ms ease;
+      transition: fill 180ms ease, stroke 140ms ease, stroke-width 140ms ease, filter 140ms ease, opacity 140ms ease;
     }
 
-    .trar-map-department:hover {
-      stroke: #0B1E36;
-      stroke-width: 2.2px;
+    .trar-map-department:hover,
+    .trar-map-department.is-viz-tooltip-active {
+      stroke: #0B1D3A;
+      stroke-width: 2.5px;
+      filter: drop-shadow(0 6px 14px rgba(11, 29, 58, 0.24));
     }
 
     .trar-map-department.is-selected {
-      stroke: #0B1E36;
-      stroke-width: 3px;
-      filter: drop-shadow(0 4px 10px rgba(11, 30, 54, 0.24));
+      stroke: #0B1D3A;
+      stroke-width: 2.8px;
+      filter: drop-shadow(0 3px 8px rgba(11, 29, 58, 0.22));
     }
 
     .trar-map-label {
       pointer-events: none;
       text-anchor: middle;
       dominant-baseline: central;
-      fill: #122139;
       font: 700 12px/1 var(--trar-font);
     }
 
@@ -4886,16 +4985,15 @@
       pointer-events: none;
       text-anchor: middle;
       dominant-baseline: central;
-      fill: #122139;
       font: 600 10.5px/1 var(--trar-font);
       font-variant-numeric: tabular-nums;
     }
 
     .trar-treemap-shell {
       position: relative;
-      border: 1px solid #E2E8F0;
-      border-radius: 12px;
-      background: #FFFFFF;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
       overflow: hidden;
       min-height: min(360px, 64vw);
     }
@@ -4926,12 +5024,19 @@
     .trar-department-tile rect {
       stroke: #FFFFFF;
       stroke-width: 1px;
+      transition: fill 180ms ease, stroke 140ms ease, stroke-width 140ms ease, filter 140ms ease;
     }
 
-    .trar-department-tile.is-selected rect,
-    .trar-department-tile:hover rect {
-      stroke: #0B1E36;
+    .trar-department-tile.is-selected rect {
+      stroke: #0B1D3A;
       stroke-width: 2.4px;
+    }
+
+    .trar-department-tile:hover rect,
+    .trar-department-tile.is-viz-tooltip-active rect {
+      stroke: #0B1D3A;
+      stroke-width: 2.4px;
+      filter: drop-shadow(0 5px 12px rgba(11, 29, 58, 0.22));
     }
 
     .trar-map-department:focus-visible,
@@ -4944,7 +5049,6 @@
       pointer-events: none;
       text-anchor: middle;
       dominant-baseline: central;
-      fill: #122139;
       font: 700 11px var(--trar-font);
     }
 
@@ -4958,8 +5062,8 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 7px 14px;
-      font-size: 0.78rem;
+      gap: 8px 16px;
+      font-size: 12.5px;
       color: #354C64;
     }
 
@@ -5208,5 +5312,916 @@
       }
       #chiffresDpaeModeSwitch:has(> :nth-child(3)) > :first-child {
         grid-column: 1 / -1;
+      }
+    }
+
+    /* =====================================================================
+       V1 · PANORAMA RUBRIQUE + CHRONO AUGMENTE (ALL 3 EN DETAIL CHAPTERS)
+       ===================================================================== */
+    body {
+      --topic-accent: #00816d;
+      --topic-tint: #e6f5f2;
+      --topic-highlight: #ccece6;
+    }
+    body[data-topic="chiffres"] {
+      --topic-accent: #1c59c2;
+      --topic-tint: #eef4ff;
+      --topic-highlight: #dbeafe;
+    }
+    body[data-topic="entreprises"] {
+      --topic-accent: #00816d;
+      --topic-tint: #e6f5f2;
+      --topic-highlight: #ccece6;
+    }
+    body[data-topic="emploi"] {
+      --topic-accent: #c95416;
+      --topic-tint: #fff0e5;
+      --topic-highlight: #ffe1cc;
+    }
+
+    /* Unified 2-column split card shell */
+    .story .employment-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 364px;
+      gap: 0;
+      align-items: stretch;
+      overflow: visible;
+      background: #ffffff;
+      border: 1px solid #e4ebf5;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(20, 32, 57, 0.045);
+    }
+
+    .story #module-trar .trar-card {
+      background: #ffffff;
+      border: 1px solid #e4ebf5;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(20, 32, 57, 0.045);
+    }
+    .story #module-trar .employment-grid {
+      background: transparent;
+      border: 0;
+      border-radius: inherit;
+      box-shadow: none;
+    }
+
+    .story .employment-grid .employment-main,
+    .story #module-trar .employment-main,
+    .story #module-chiffres > .employment-block .employment-main {
+      padding: 22px 24px 18px;
+      background: transparent;
+      border: 0;
+      border-radius: 16px 0 0 16px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+      overflow: visible;
+    }
+
+    .story .employment-grid .employment-intro,
+    .story #module-trar .employment-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+    }
+
+    .chrono-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .chrono-title-group {
+      flex: 1 1 280px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .chrono-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font: 600 11.5px/1.2 "Inter", system-ui, sans-serif;
+      color: #55647a;
+    }
+    .chrono-kicker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--topic-accent);
+      flex: 0 0 auto;
+    }
+    .story .employment-grid .chrono-head-row .employment-title strong,
+    .story .employment-grid .chrono-head-row .viz-title strong,
+    .story #module-trar .chrono-head-row .employment-title h3 {
+      margin: 0;
+      max-width: none;
+      color: #0f1c35;
+      font: 800 20px/1.2 "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      letter-spacing: -0.028em;
+    }
+    .story #module-trar #trarChartScope {
+      display: none;
+    }
+
+    .chrono-toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chrono-presets {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      background: #f1f5f9;
+      border: 1px solid #e4ebf5;
+      border-radius: 8px;
+    }
+
+    .chrono-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #55647a;
+      font-family: inherit;
+      height: 24px;
+      padding: 0 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .chrono-btn:hover {
+      color: #0f1c35;
+    }
+    .chrono-btn.is-active {
+      background: #0b1d3a;
+      color: #ffffff;
+    }
+
+    .chrono-chip-toggle {
+      appearance: none;
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #55647a;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .chrono-chip-toggle:hover {
+      border-color: #004B9B;
+      color: #0f1c35;
+    }
+    .chrono-chip-toggle[aria-pressed="true"] {
+      background: #004B9B;
+      border-color: #004B9B;
+      color: #ffffff;
+    }
+
+    /* Unified chart shell & light cursor pill */
+    .story .employment-grid .employment-chart-shell,
+    .story #module-trar .employment-chart-shell {
+      position: relative;
+      padding: 0;
+      overflow: visible;
+    }
+    .story .employment-grid .employment-chart-shell svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chrono-cursor-pill {
+      position: absolute;
+      top: 0;
+      z-index: 15;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.97);
+      color: #0f1c35;
+      border: 1px solid #d5dfeb;
+      box-shadow: 0 6px 18px rgba(15, 28, 53, 0.09);
+      font: 600 12px/1.2 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 80ms ease;
+    }
+    .chrono-cursor-pill.is-visible {
+      opacity: 1;
+    }
+    .chrono-cursor-period,
+    .chrono-cursor-val {
+      font-weight: 700;
+      color: #0f1c35;
+    }
+    .chrono-cursor-delta {
+      font-weight: 700;
+    }
+    .chrono-cursor-delta[data-tone="good"] {
+      color: #047857;
+    }
+    .chrono-cursor-delta[data-tone="bad"] {
+      color: #be123c;
+    }
+    .chrono-cursor-delta[data-tone="neutral"] {
+      color: #475569;
+    }
+
+    /* Homogeneous Legend Palette across all graphs */
+    .story .employment-legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin: 0;
+      padding: 0;
+    }
+    .story .employment-legend .legend-line {
+      color: #004B9B !important;
+    }
+    .story .employment-legend .legend-line.is-dashed,
+    .story .employment-legend .legend-line.is-secondary {
+      color: #00816D !important;
+    }
+    .story .legend-line.chiffres-payroll-line {
+      color: #004B9B !important;
+    }
+
+    .chrono-ghost-chip {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font: 600 11px/1.3 "Inter", system-ui, sans-serif;
+    }
+    .chrono-ghost-chip::before {
+      content: "";
+      width: 14px;
+      height: 0;
+      border-top: 2px dashed #d97706;
+    }
+
+    /* Below-graph Action Bar + Values Drawer */
+    .chrono-footer-bar {
+      margin-top: 2px;
+      padding-top: 11px;
+      border-top: 1px solid #e4ebf5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .chrono-footer-notes {
+      flex: 1 1 240px;
+      min-width: 0;
+    }
+    .chrono-footer-notes .pcol-data-note {
+      margin: 0;
+      font-size: 11.5px;
+      color: #6b7b92;
+    }
+    .chrono-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+    .chrono-action-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #0f1c35;
+      font: 600 12px/1 "Inter", system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .chrono-action-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    .chrono-action-btn:hover {
+      background: #f8fafd;
+      border-color: #004B9B;
+    }
+    .chrono-action-btn .chrono-chevron-icon {
+      transition: transform 180ms ease;
+    }
+    .chrono-action-btn[aria-expanded="true"] .chrono-chevron-icon {
+      transform: rotate(180deg);
+    }
+    .chrono-action-btn--opendata {
+      color: #004B9B;
+      border-color: rgba(0, 75, 155, 0.28);
+    }
+    .chrono-action-btn--opendata:hover {
+      background: #004B9B;
+      border-color: #004B9B;
+      color: #ffffff;
+    }
+
+    .chrono-values-drawer {
+      border: 1px solid #e4ebf5;
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .chrono-values-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #f8fafd;
+      border-bottom: 1px solid #e4ebf5;
+      font-size: 11.5px;
+      color: #55647a;
+    }
+    .chrono-csv-copy-btn {
+      appearance: none;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f1c35;
+      font: 600 11px/1 "Inter", system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .chrono-csv-copy-btn:hover {
+      border-color: #004B9B;
+      color: #004B9B;
+    }
+    .chrono-values-scroll {
+      max-height: 250px;
+      overflow-y: auto;
+    }
+    .chrono-values-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .chrono-values-table th,
+    .chrono-values-table td {
+      padding: 7px 12px;
+      text-align: right;
+      border-bottom: 1px solid #e4ebf5;
+    }
+    .chrono-values-table th:first-child,
+    .chrono-values-table td:first-child {
+      text-align: left;
+      color: #55647a;
+      font-weight: 500;
+    }
+    .chrono-values-table thead th {
+      position: sticky;
+      top: 0;
+      background: #f8fafd;
+      color: #55647a;
+      font: 600 11px/1.2 "Inter", system-ui, sans-serif;
+      z-index: 1;
+    }
+
+    /* =====================================================================
+       V1 · PANORAMA RUBRIQUE RIGHT RAIL
+       ===================================================================== */
+    .story .employment-side.employment-dashboard-panel,
+    .story #module-trar .trar-dashboard-panel,
+    .story #module-chiffres > .employment-block .employment-dashboard-panel {
+      background: #f8fafd;
+      border: 0;
+      border-left: 1px solid #e4ebf5;
+      border-radius: 0 16px 16px 0;
+      box-shadow: none;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      min-width: 0;
+      overflow: visible;
+    }
+    .story #module-chiffres > .employment-block .employment-main {
+      padding: 24px 26px 20px;
+      gap: 16px;
+    }
+    .story #module-chiffres > .employment-block .employment-dashboard-panel {
+      padding: 24px;
+      gap: 16px;
+    }
+    .story .employment-side.employment-dashboard-panel::before {
+      display: none;
+    }
+
+    /* Single-row Header: Topic Badge + Period Pill */
+    .story .employment-dashboard-panel .employment-dashboard-context,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-context {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid #e4ebf5;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-context > span:not(.chrono-rail-topic-row),
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-context > span:not(.chrono-rail-topic-row) {
+      display: none;
+    }
+    .chrono-rail-topic-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .chrono-rail-topic-num {
+      font: 800 13px/1 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: var(--topic-accent);
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      flex: 0 0 auto;
+    }
+    .chrono-rail-topic-label {
+      font: 700 11.5px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: #0f1c35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-context time,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-context time {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--topic-tint);
+      color: var(--topic-accent);
+      border: 0;
+      font: 700 11.5px/1.1 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-context time.is-scrubbing,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-context time.is-scrubbing {
+      background: var(--topic-accent);
+      color: #ffffff;
+    }
+
+    /* Cardless KPI Stack */
+    .story .employment-dashboard-panel .delai-kpis-wrapper,
+    .story #module-trar .trar-dashboard-panel .delai-kpis-wrapper {
+      display: grid;
+      gap: 0;
+      margin: 0;
+    }
+    .story .employment-dashboard-panel .delai-kpi-block,
+    .story #module-trar .trar-dashboard-panel .delai-kpi-block {
+      padding: 12px 0;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid #e4ebf5;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .story .employment-dashboard-panel .delai-kpi-block:first-child,
+    .story #module-trar .trar-dashboard-panel .delai-kpi-block:first-child {
+      padding-top: 0;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-level,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-level {
+      margin-top: 0;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-level-label,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-level-label {
+      display: inline-block;
+      margin-bottom: 4px;
+      text-transform: none;
+      letter-spacing: 0;
+      font: 600 12px/1.35 "Inter", system-ui, sans-serif;
+      color: #55647a;
+    }
+    .story .employment-dashboard-panel .delai-kpi-block:first-child .employment-dashboard-level-label,
+    .story .employment-dashboard-panel > .employment-dashboard-level .employment-dashboard-level-label,
+    .story #module-trar .trar-dashboard-panel #trarLatest .delai-kpi-block .employment-dashboard-level-label {
+      color: #0f1c35;
+      font-weight: 700;
+      background: linear-gradient(180deg, transparent 70%, var(--topic-highlight) 70%, var(--topic-highlight) 96%, transparent 96%);
+    }
+    .story .employment-dashboard-panel .employment-dashboard-level-value,
+    .story .employment-dashboard-panel .delai-level-value,
+    .story #module-trar .trar-dashboard-panel .delai-level-value {
+      display: block;
+      margin: 0;
+      font: 800 30px/1.05 "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      letter-spacing: -0.035em;
+      font-variant-numeric: tabular-nums;
+      color: #0f1c35;
+    }
+    .chrono-delai-duree,
+    .story .employment-dashboard-panel .dpae-long-share {
+      margin-top: 4px;
+      font: 400 12px/1.35 "Inter", system-ui, sans-serif;
+      color: #55647a;
+    }
+
+    /* Inline Delta Pills (matching V1 .delta-pill) */
+    .story .employment-dashboard-panel .employment-dashboard-stats,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stats {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 9px 0 0;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f1f5f9;
+      color: #475569;
+      box-shadow: none;
+      font: 600 11.5px/1.2 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat[data-tone="good"],
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat[data-tone="good"] {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat[data-tone="bad"],
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat[data-tone="bad"] {
+      background: #fff1f2;
+      color: #9f1239;
+      border-color: #fecdd3;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-trend,
+    .story .pcol-dashboard-panel .employment-dashboard-trend.is-positive,
+    .story .pcol-dashboard-panel .employment-dashboard-trend.is-negative,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-trend,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-trend.is-positive,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-trend.is-negative {
+      display: contents;
+      color: inherit;
+      font: inherit;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-trend svg,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-trend svg {
+      order: 1;
+      width: 12px;
+      height: 12px;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat-label,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat-label {
+      order: 2;
+      margin: 0;
+      color: inherit;
+      font: 500 11.5px/1.2 "Inter", system-ui, sans-serif;
+      opacity: 0.85;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat-label::after,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat-label::after {
+      content: " :";
+    }
+    .story .employment-dashboard-panel .employment-dashboard-trend span,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-trend span {
+      order: 3;
+      color: inherit;
+      font-weight: 700;
+    }
+
+    /* Min/Max Range Gauge */
+    .chrono-range-gauge {
+      margin-top: 9px;
+      display: grid;
+      gap: 4px;
+    }
+    .story .employment-dashboard-panel > .chrono-range-gauge {
+      margin-top: -5px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e4ebf5;
+    }
+    .chrono-range-track {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: #e6ecf5;
+      overflow: hidden;
+    }
+    .chrono-range-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--topic-accent);
+      transition: width 110ms ease;
+    }
+    .chrono-range-labels {
+      display: flex;
+      justify-content: space-between;
+      font: 500 10.5px/1.1 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: #6b7b92;
+    }
+
+    /* Dynamic Synthesis Note */
+    .story .employment-dashboard-panel .employment-dashboard-interpretation {
+      position: relative;
+      margin: 0;
+      padding: 10px 12px 10px 33px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #e4ebf5;
+      font: 400 12.5px/1.48 "Inter", system-ui, sans-serif;
+      color: #55647a;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-interpretation::before {
+      content: "ℹ";
+      position: absolute;
+      top: 9px;
+      left: 12px;
+      color: var(--topic-accent);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .story .employment-dashboard-panel .trar-benchmark-gap {
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    /* DPAE Contract Share Card */
+    .chrono-contract-share {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #e4ebf5;
+      display: grid;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .chrono-contract-share-title {
+      font: 700 11px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: #55647a;
+    }
+    .chrono-contract-share-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      gap: 2px;
+      background: #e2e8f0;
+    }
+    .chrono-contract-share-seg {
+      height: 100%;
+      transition: width 160ms ease;
+    }
+    .chrono-contract-share-legend {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font: 600 11px/1.2 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* V1 Panorama Ranking List (Cardless Outer Wrapper + Bordered Row Cards) */
+    .story .employment-dashboard-panel .delai-top-sectors-block,
+    .story #module-trar .trar-dashboard-panel .delai-top-sectors-block {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow: visible;
+    }
+    .story .employment-dashboard-panel .delai-top-sectors-head,
+    .story #module-trar .trar-dashboard-panel .delai-top-sectors-head {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .story .employment-dashboard-panel .delai-top-sectors-title,
+    .story #module-trar .trar-dashboard-panel .delai-top-sectors-title {
+      margin: 0;
+      text-transform: none;
+      font: 700 12.5px/1.3 "Plus Jakarta Sans", "Inter", sans-serif;
+      letter-spacing: -0.015em;
+      color: #0f1c35;
+    }
+    .story .employment-dashboard-panel .delai-top-sectors-meta,
+    .story #module-trar .trar-dashboard-panel .delai-top-sectors-meta {
+      font: 600 11px/1.2 "Inter", system-ui, sans-serif;
+      color: #6b7b92;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .story .employment-dashboard-panel .delai-top-table-wrapper {
+      overflow: visible;
+    }
+    .story .employment-dashboard-panel .chiffres-payroll-ranking .delai-top-table-wrapper {
+      max-block-size: 22.5rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 2px 8px 6px 2px;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .chrono-ranking-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 5px;
+    }
+    .chrono-ranking-btn {
+      appearance: none;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 9px;
+      border: 1px solid #dce5f3;
+      border-radius: 8px;
+      background: #ffffff;
+      color: inherit;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .chrono-ranking-list.is-no-rank .chrono-ranking-btn {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .chrono-ranking-btn.is-static {
+      cursor: default;
+    }
+    .chrono-ranking-btn:hover:not(.is-static),
+    .chrono-ranking-btn.is-active {
+      border-color: var(--topic-accent);
+      background: var(--topic-tint);
+    }
+    .chrono-ranking-btn:hover:not(.is-static) {
+      transform: translateY(-1px);
+    }
+    .chrono-ranking-btn.is-static:hover {
+      border-color: var(--topic-accent);
+      background: var(--topic-tint);
+    }
+    .chrono-rank-num {
+      font: 700 11.5px/1 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: #6b7b92;
+      text-align: center;
+    }
+    .chrono-rank-main {
+      min-width: 0;
+      display: grid;
+      gap: 3px;
+    }
+    .chrono-rank-line {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+    }
+    .chrono-rank-code {
+      flex: none;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--topic-tint);
+      color: var(--topic-accent);
+      font: 700 10px/1.25 "Inter", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .chrono-rank-name {
+      font: 600 12px/1.32 "Inter", system-ui, sans-serif;
+      color: #0f1c35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .chrono-rank-sub {
+      font: 500 11px/1.2 "Inter", system-ui, sans-serif;
+      color: #6b7b92;
+      font-variant-numeric: tabular-nums;
+    }
+    .chrono-rank-figures {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      display: grid;
+      gap: 2px;
+    }
+    .chrono-rank-val {
+      font: 700 12.5px/1.2 "Plus Jakarta Sans", "Inter", sans-serif;
+      color: #0f1c35;
+    }
+    .chrono-rank-yoy {
+      font: 600 11px/1.15 "Inter", system-ui, sans-serif;
+      color: #55647a;
+    }
+    .chrono-rank-yoy[data-tone="good"] {
+      color: #065f46;
+    }
+    .chrono-rank-yoy[data-tone="bad"] {
+      color: #9f1239;
+    }
+
+    .chrono-ghost-chip[hidden],
+    .chrono-values-drawer[hidden],
+    .chrono-kicker[hidden],
+    .chrono-rank-code[hidden],
+    .chrono-rank-sub[hidden],
+    .chrono-chip-toggle[hidden] {
+      display: none !important;
+    }
+
+    .employment-point-hit:focus:not(:focus-visible),
+    .quarterly-overlay:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    @media (max-width: 1120px) {
+      .story .employment-grid,
+      .story #module-trar .employment-grid {
+        grid-template-columns: 1fr;
+      }
+      .story .employment-grid .employment-main,
+      .story #module-trar .employment-main,
+      .story #module-chiffres > .employment-block .employment-main {
+        border-radius: 16px 16px 0 0;
+      }
+      .story .employment-side.employment-dashboard-panel,
+      .story #module-trar .trar-dashboard-panel,
+      .story #module-chiffres > .employment-block .employment-dashboard-panel {
+        border-left: 0;
+        border-top: 1px solid #e4ebf5;
+        border-radius: 0 0 16px 16px;
+        padding: 20px 22px;
       }
     }

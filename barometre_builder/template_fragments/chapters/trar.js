@@ -1,7 +1,7 @@
       const TRAR_HORIZONS = [
-        { key: "j90", index: 2, label: "90 jours après l’échéance", shortLabel: "À 90 jours", color: "#98511F" },
-        { key: "moisSuivant", index: 1, label: "Fin du mois suivant", shortLabel: "Mois suivant", color: "#087783" },
-        { key: "fin", index: 0, label: "Fin du mois d’échéance", shortLabel: "À l’échéance", color: "#004B9B" },
+        { key: "j90", index: 2, label: "90 jours après l’échéance", shortLabel: "À 90 jours", color: "#004B9B" },
+        { key: "moisSuivant", index: 1, label: "Fin du mois suivant", shortLabel: "Mois suivant", color: "#00816D" },
+        { key: "fin", index: 0, label: "Fin du mois d’échéance", shortLabel: "À l’échéance", color: "#475569" },
       ];
       const TRAR_REGIONAL_GROUPS = [
         {
@@ -93,6 +93,19 @@
         return index.get(`${Number(date.slice(0, 4)) - 1}${date.slice(4)}`);
       }
 
+      function trarPreviousMonthIndex(data, date) {
+        let index = trarDateIndexes.get(data.dates);
+        if (!index) {
+          index = new Map(data.dates.map((month, position) => [month, position]));
+          trarDateIndexes.set(data.dates, index);
+        }
+        const year = Number(date.slice(0, 4));
+        const month = Number(date.slice(5, 7));
+        const prevYear = month > 1 ? year : year - 1;
+        const prevMonth = month > 1 ? month - 1 : 12;
+        return index.get(`${prevYear}-${String(prevMonth).padStart(2, "0")}-01`);
+      }
+
       function trarHorizonValue(data, value, horizon) {
         return data.horizon ? value : value?.[horizon.index];
       }
@@ -106,6 +119,7 @@
         const allPoints = data.dates.map((date, month) => {
           const point = { date };
           const previous = values[trarPreviousYearIndex(data, date)];
+          const previousMonth = values[trarPreviousMonthIndex(data, date)];
           horizons.forEach((horizon) => {
             const { key } = horizon;
             const value = trarHorizonValue(data, values[month], horizon);
@@ -113,6 +127,8 @@
             if (!Number.isFinite(value)) return;
             const prior = trarHorizonValue(data, previous, horizon);
             if (Number.isFinite(prior)) point[`${key}_yoy`] = Number((value - prior).toFixed(2));
+            const priorMonth = trarHorizonValue(data, previousMonth, horizon);
+            if (Number.isFinite(priorMonth)) point[`${key}_mom`] = Number((value - priorMonth).toFixed(2));
             if (date >= data.displayStartDate) latest[key] = { date, value };
           });
           return point;
@@ -336,7 +352,10 @@
       function trarTrend(label, change) {
         const item = textElement("div", "", "employment-dashboard-stat");
         const direction = !Number.isFinite(change) ? "unknown" : change > 0 ? "positive" : change < 0 ? "negative" : "neutral";
+        const tone = chronoTone(change, "inverse");
+        item.dataset.tone = tone;
         const trend = textElement("strong", "", `employment-dashboard-trend is-${direction}`);
+        trend.dataset.tone = tone;
         const svg = svgElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24" });
         svg.append(svgElement("path", { d: "M5 10l7-7m0 0 7 7M12 3v18" }));
         trend.append(svg, textElement("span", formatTrarChange(change)));
@@ -344,19 +363,15 @@
         return item;
       }
 
-      function renderTrarLatest(horizon, latest, changes, comparison, referenceLabel) {
+      function renderTrarLatest(horizon, latest, changes, comparison, referenceLabel, allPoints = []) {
         const card = textElement("div", "", "delai-kpi-block");
         const level = textElement("div", "", "trar-rate-level");
         level.append(textElement("strong", formatTrarPercent(latest?.value), "delai-level-value"));
-        if (latest) {
-          const period = textElement("time", monthLabel(latest.date));
-          period.dateTime = latest.date;
-          level.append(period);
-        }
         const [year, month] = changes || [];
         const stats = textElement("div", "", "employment-dashboard-stats");
         stats.append(trarTrend("Gliss. annuel", year), trarTrend("Gliss. mensuel", month));
         card.append(textElement("span", horizon.label, "employment-dashboard-level-label"), level, stats);
+        chronoRenderRangeGauge(card, latest?.value, allPoints, (p) => p[horizon.key], formatTrarPercent);
         if (latest && comparison) {
           const diff = Number((latest.value - comparison.value).toFixed(2));
           const chip = textElement("div", "", `trar-benchmark-gap${diff > 0 ? " is-higher" : diff < 0 ? " is-lower" : ""}`);
@@ -370,7 +385,7 @@
         renderDepartmentChartLegend(id, title, horizon.color, reference);
       }
 
-      function renderTrarRanking(options, snapshot, selectedKey, selectSector) {
+      function renderTrarRanking(options, snapshot, selectedKey, selectSector, onHover = null) {
         trarSetPeriod("trarTopSectorsMeta", snapshot?.date);
         const rows = (snapshot?.rows || []).map(([key, value, yoy]) => ({
           key, label: options.find((option) => option.key === key)?.label || key, value, yoy,
@@ -378,11 +393,13 @@
         renderSectorRanking({
           containerId: "trarTopSectorsTable",
           rows, selectedKey,
+          polarity: "inverse",
           valueLabel: "Taux", changeLabel: "Écart 1 an",
           formatLabel: ({ label }) => label,
           formatValue: formatTrarPercent,
           formatChange: formatTrarChange,
           emptyMessage: "Aucun taux sectoriel disponible pour cette échéance.",
+          onHover,
           onSelect: (key) => {
             selectSector(key);
             trarPickerViews.get(document.getElementById("trarSectorPicker")).trigger.focus({ preventScroll: true });
@@ -406,7 +423,7 @@
           const hasHistory = Boolean(data.horizon ? series?.some(Number.isFinite) : series);
           return [code, { code, name, region, value, change, hasHistory }];
         }));
-        const result = { date, ...buildDepartmentSnapshot(departments) };
+        const result = { date, ...buildDepartmentSnapshot(departments, departmentSnapshotPalette("lower-better")) };
         trarSnapshots.set(cacheKey, result);
         return result;
       }
@@ -418,6 +435,33 @@
         const details = [`${horizon.shortLabel} : ${rate}`];
         if (Number.isFinite(change)) details.push(`Écart annuel : ${formatTrarChange(change)}`);
         return { place, details: details.join(" · ") };
+      }
+
+      function describeTrarAnalytical(department, snapshot, national, label, horizon) {
+        const { name, code, region, value, change } = department;
+        const hasValue = Number.isFinite(value);
+        const binIndex = snapshot.binFor(department);
+        const sem = evaluateAnalyticalSentiment({ value, change, polarity: "lower-better", binIndex });
+        const regionName = national ? regionsByCode.get(region)?.name : null;
+        const periodText = snapshot.date ? monthLabel(snapshot.date) : "";
+        const overline = [regionName || label, periodText].filter(Boolean).join(" · ");
+        const deltaText = Number.isFinite(change)
+          ? `${sem.arrow ? `${sem.arrow} ` : ""}${formatTrarChange(change)} / 1 an`
+          : "";
+        const hasDiff = hasValue && Number.isFinite(snapshot.mean);
+        return {
+          overline,
+          title: `${name} (${code})`,
+          metricLabel: horizon.shortLabel,
+          valueText: hasValue ? formatTrarPercent(value) : "Donnée indisponible",
+          deltaText,
+          hasValue,
+          sentiment: sem.sentiment,
+          stops: snapshot.binStops,
+          binIndex,
+          contextLabel: hasDiff ? (national ? "Écart vs moyenne FR" : "Écart vs moyenne région") : null,
+          contextValue: hasDiff ? formatTrarChange(Number((value - snapshot.mean).toFixed(2))) : null,
+        };
       }
 
       function renderTrarChart(svgId, tooltipId, { horizon, ...config }) {
@@ -441,7 +485,7 @@
         };
         renderTrarSectorPicker({
           id: "trarSectorPicker",
-          label: `Secteur d’activité (${national ? "NACE 88" : "NACE 28"})`,
+          label: "Secteur d’activité",
           options,
           groups: () => trarPickerGroups(options, national),
           selectedKey: sector.key,
@@ -454,7 +498,9 @@
         });
         document.getElementById("trarChartScope").textContent = `${label} · ${sector.label} · ${horizon.label}`;
         document.getElementById("trarDashboardScope").textContent = `${label} · ${sector.label}`;
-        trarSetPeriod("trarDashboardPeriod", latest[horizon.key]?.date);
+        const trarPanel = document.querySelector("#module-trar .trar-dashboard-panel");
+        chronoEnsureRailBadge(trarPanel);
+        chronoSyncScope("trarChartSvg", `${scope}:${sector.key}:${horizon.key}`);
 
         let reference = null;
         let referenceLabel = "";
@@ -469,15 +515,40 @@
         const changes = trarHorizonValue(data, dashboard?.changes?.[sector.key], horizon);
         const ranking = trarHorizonValue(data, dashboard?.rankings, horizon);
         const comparison = data.horizon ? trarReferenceAtDate(reference, observation?.date, horizon) : reference?.latest[horizon.key];
-        renderTrarLatest(horizon, observation, changes, comparison, referenceLabel);
-        renderTrarRanking(options, ranking, sector.key, selectSector);
+
+        const updateTrarRail = (pt, isHovering) => {
+          const st = chronoGetState("trarChartSvg");
+          const visiblePts = chronoSlicePoints(points, st.preset, "month").filter((p) => Number.isFinite(p[horizon.key]));
+          const activeObs = pt && Number.isFinite(pt[horizon.key]) ? { date: pt.date, value: pt[horizon.key] } : observation;
+          const activeChanges = isHovering && pt
+            ? [pt[`${horizon.key}_yoy`], pt[`${horizon.key}_mom`]]
+            : changes;
+          const refPt = activeObs?.date ? trarReferenceAtDate(reference, activeObs.date, horizon) : comparison;
+          chronoSetScrubPeriod(document.getElementById("trarDashboardPeriod"), activeObs?.date ? monthLabel(activeObs.date) : "—", isHovering);
+          renderTrarLatest(horizon, activeObs, activeChanges, refPt, referenceLabel, visiblePts);
+        };
+        updateTrarRail(null, false);
+
+        renderTrarRanking(options, ranking, sector.key, selectSector, (hoveredRow) => {
+          const reg = chronoGhostRegistry.get("trarChartSvg");
+          if (!reg) return;
+          if (!hoveredRow) { reg.setGhost(null); return; }
+          const ghostSeries = trarSeries(data, scopeSeries?.[hoveredRow.key]);
+          reg.setGhost(hoveredRow, ghostSeries.points, horizon.key);
+        });
         renderTrarLegend("trarChartLegend", `${horizon.label} (${sector.label})`, horizon,
           reference?.points.length ? `Référence · ${referenceLabel}` : null);
         renderTrarChart("trarChartSvg", "trarChartTooltip", {
           points, horizon, scope: `${label} · ${sector.label}`,
           benchmarkPoints: reference?.points,
           benchmarkLabel: referenceLabel,
-          viewBoxWidth: 940,
+          viewBoxWidth: 820,
+          compactHeight: 376,
+          chrono: true,
+          polarity: "inverse",
+          openDataUrl: CHRONO_OPEN_DATA_URLS.trar,
+          sourceText: "Source : Urssaf · Taux brut en % des cotisations exigibles.",
+          onHoverPoint: updateTrarRail,
         });
       }
 
@@ -555,7 +626,7 @@
         const reference = trarSeries(data, scopeSeries?.[TRAR_DEFAULT_SECTOR]);
         renderTrarSectorPicker({
           id: "trarDepartmentSectorPicker",
-          label: "Grand secteur (NACE 5)",
+          label: "Grand secteur",
           options,
           groups: () => [{ key: "grand", label: "Grands secteurs",
             options: options.filter(({ key }) => key !== TRAR_DEFAULT_SECTOR) }],
@@ -571,12 +642,6 @@
         });
         const date = snapshot.date && snapshot.values.length ? monthLabel(snapshot.date) : "Données indisponibles";
         document.getElementById("trarDepartmentContext").textContent = `${label} · ${sector.label} · ${horizon.label} · ${date}`;
-        const maxChip = document.getElementById("trarHighestDepartment");
-        maxChip.hidden = !snapshot.highest;
-        if (snapshot.highest) {
-          const { name, code, value } = snapshot.highest;
-          document.getElementById("trarHighestDepartmentLabel").textContent = `Plus fort taux : ${name} (${code}) · ${formatTrarPercent(value)}`;
-        }
 
         document.getElementById("trarTreemapShell").hidden = !national;
         document.getElementById("trarMapShell").hidden = national;
@@ -589,6 +654,7 @@
           selected: trarSelection.departments.get(selectionKey),
           formatValue: formatTrarPercent,
           describe: (department) => describeTrarDepartment(department, national, horizon),
+          describeAnalytical: (department, activeSnapshot) => describeTrarAnalytical(department, activeSnapshot, national, label, horizon),
           onSelect: (code) => {
             trarSelection.departments.set(selectionKey, code);
             renderTrarDepartmentHistory({ ...history, selected: code });

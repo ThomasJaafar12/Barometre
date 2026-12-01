@@ -97,7 +97,6 @@ def build_monthly_dpae(dpae: dict, path: Path = MONTHLY_DPAE_PATH) -> dict:
     return {
         "national": {
             "points": points,
-            "coverageNote": "France entière · Série corrigée des variations saisonnières (CVS).",
         },
         "regions": {
             code: {

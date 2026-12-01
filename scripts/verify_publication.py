@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from barometre_builder.config import OUTPUT_DIR, OUTPUT_PAGES
+from barometre_builder.config import OUTPUT_DIR
 from barometre_builder.context import build_context
 from barometre_builder.dependencies import PAGE_DEPENDENCIES, script_tags
 from barometre_builder.publication import (
@@ -83,7 +83,7 @@ def inline_publication(page_name: str, files: dict[str, bytes]) -> str:
 
 
 def compare_publication(reference: dict[str, str], files: dict[str, bytes]) -> None:
-    for name in OUTPUT_PAGES:
+    for name in json.loads(files[MANIFEST_NAME])["pages"]:
         actual = inline_publication(name, files)
         expected = strip_security_metadata(reference[name])
         if actual != expected:
@@ -99,13 +99,15 @@ def main() -> None:
     parser.add_argument("--reference-dir", type=Path, help="HTML sauvegardés avant la migration.")
     parser.add_argument("--site-dir", type=Path, default=OUTPUT_DIR)
     args = parser.parse_args()
+    files = read_publication(args.site_dir)
+    pages = json.loads(files[MANIFEST_NAME])["pages"]
     if args.reference_dir:
-        reference = {name: (args.reference_dir / name).read_text(encoding="utf-8") for name in OUTPUT_PAGES}
+        reference = {name: (args.reference_dir / name).read_text(encoding="utf-8") for name in pages}
     else:
         context = build_context()
-        reference = {name: RENDERERS[name](context) for name in OUTPUT_PAGES}
-    compare_publication(reference, read_publication(args.site_dir))
-    print("Les cinq pages publiées correspondent aux rendus du générateur.")
+        reference = {name: RENDERERS[name](context) for name in pages}
+    compare_publication(reference, files)
+    print("Les pages publiées correspondent aux rendus du générateur.")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from ..security import ERROR_NOTICE, dependency_guard, local_asset_url, script_j
 from ..utils import gzip_base64_json
 from ..topics import get_topic, project_details_payloads
 from .common import read_template, render_template
-from .topic_header import render_topic_header
+from .topic_header import render_topic_header, render_topic_header_dock
 
 
 TOPIC_DESCRIPTIONS = {
@@ -57,7 +57,7 @@ def render_details_payloads(boot: dict, deferred: dict, *, topic: str = "emploi"
         "__DETAILS_BRIEF_LINK__": "barometre_bref.html" if topic == "chiffres" else f"barometre_bref.html?rubrique={topic}",
         "__DETAILS_HEADER__": render_topic_header(
             topic, logo_path="Assets/logo/Urssaf.svg", meta=boot["meta"],
-            action_html=read_template("detail-geography-control.html"),
+            action_html=render_topic_header_dock(trailing_html=read_template("detail-geography-control.html")),
             description=TOPIC_DESCRIPTIONS[topic], description_id="topicDescription",
         ),
         "__BOOT_JSON__": script_json(boot),

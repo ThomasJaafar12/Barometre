@@ -2,21 +2,30 @@
         chartSvgId: "chiffresPayrollChartSvg",
         tooltipId: "chiffresPayrollTooltip",
         periodLabel: monthLabel,
+        periodType: "month",
+        polarity: "standard",
         periodName: null,
         tickInterval: 12,
         responsive: true,
+        openDataUrl: CHRONO_OPEN_DATA_URLS.chiffresPayroll,
+        sourceText: "Source : Urssaf · Masse salariale mensuelle brute.",
       };
       const chiffresPayrollMetric = {
         levelKey: "value",
         yoyKey: "yearlyChange",
+        label: "Masse salariale brute",
         tooltipLevel: formatCurrency,
       };
       let displayedChiffresScope;
       let chiffresPayrollObserver;
 
-      function drawChiffresPayroll(points) {
+      function drawChiffresPayroll(points, onHoverPoint = null, scopeText = "") {
         const billions = d3.max(points, ({ value }) => value) >= 1e9;
-        drawEmploymentChart(chiffresPayrollChart, points, {
+        drawEmploymentChart({
+          ...chiffresPayrollChart,
+          scopeText,
+          onHoverPoint,
+        }, points, {
           ...chiffresPayrollMetric,
           axisTitle: billions ? "Niveau (milliards d’euros)" : "Niveau (millions d’euros)",
           compactAxisTitle: billions ? "Niveau (Md€)" : "Niveau (M€)",
@@ -47,14 +56,18 @@
         const period = document.getElementById("chiffresPayrollRankingPeriod");
         period.textContent = monthLabel(rankingDate);
         period.dateTime = rankingDate;
-        document.getElementById("chiffresPayrollCoverage").textContent = hasTotal
-          ? "Part du total national couvert par le classeur, hors Mayotte."
-          : "Part nationale indisponible pour ce mois.";
         renderSectorRanking({
           containerId: "chiffresPayrollRankingTable", rows, selectedKey: selectedCode,
           labelHeader: "Région", valueLabel: "Masse", changeLabel: "Part nationale",
           formatLabel: ({ label }) => label, formatValue: formatCurrency,
           formatSecondary: ({ share }) => formatPercent(share, 2),
+          onHover: (hoveredRow) => {
+            const reg = chronoGhostRegistry.get(chiffresPayrollChart.chartSvgId);
+            if (!reg) return;
+            if (!hoveredRow) { reg.setGhost(null); return; }
+            const pts = scopes[hoveredRow.key]?.payrollEarly?.points || [];
+            reg.setGhost(hoveredRow, pts, "value");
+          },
         });
         const table = document.getElementById("chiffresPayrollRankingTable");
         const activeRow = table.querySelector(".is-active");
@@ -65,23 +78,37 @@
       function renderChiffresPayroll({ points }, scopes, code) {
         const latest = points.findLast(({ value }) => Number.isFinite(value));
         const territory = scopeLabel();
+        const panel = document.getElementById("chiffresPayrollCurrentLevel")?.closest(".employment-dashboard-panel");
+        chronoEnsureRailBadge(panel);
+        chronoSyncScope(chiffresPayrollChart.chartSvgId, `${code}:payrollEarly`);
+
         document.getElementById("chiffresPayrollTitle").textContent = `Masse salariale mensuelle du secteur privé · ${territory}`;
         document.getElementById("chiffresPayrollScope").textContent = territory;
-        const period = document.getElementById("chiffresPayrollPeriod");
-        period.textContent = latest ? monthLabel(latest.date) : "Données indisponibles";
-        if (latest) period.dateTime = latest.date;
-        else period.removeAttribute("datetime");
-        document.getElementById("chiffresPayrollCurrentLevel").textContent = formatCurrency(latest?.value);
-        renderEmploymentTrend("chiffresPayrollCurrentYoY", latest?.yearlyChange);
-        renderEmploymentTrend("chiffresPayrollCurrentMoM", latest?.monthlyChange);
+        const statsWrap = panel?.querySelector(".employment-dashboard-stats");
+        const updatePayrollRail = (pt, isHovering) => {
+          const active = pt || latest;
+          const period = document.getElementById("chiffresPayrollPeriod");
+          chronoSetScrubPeriod(period, active ? monthLabel(active.date) : "Données indisponibles", isHovering);
+          if (period) {
+            if (active) period.dateTime = active.date;
+            else period.removeAttribute("datetime");
+          }
+          document.getElementById("chiffresPayrollCurrentLevel").textContent = formatCurrency(active?.value);
+          renderEmploymentTrend("chiffresPayrollCurrentYoY", active?.yearlyChange, "standard");
+          renderEmploymentTrend("chiffresPayrollCurrentMoM", active?.monthlyChange, "standard");
+          const visiblePts = chronoSlicePoints(points, chronoGetState(chiffresPayrollChart.chartSvgId).preset, "month");
+          chronoRenderRangeGauge(panel, active?.value, visiblePts, (p) => p.value, formatCurrency, statsWrap);
+        };
+        updatePayrollRail(latest, false);
+
         renderChiffresPayrollRanking(scopes, latest?.date, code);
-        drawChiffresPayroll(points);
+        drawChiffresPayroll(points, updatePayrollRail, territory);
         if (!chiffresPayrollObserver) {
           chiffresPayrollObserver = new ResizeObserver(([{ target }]) => {
             const width = target.clientWidth;
-            const viewBoxWidth = width < 600 ? Math.max(260, width) : 980;
+            const viewBoxWidth = width < 600 ? Math.max(260, width) : 820;
             if (width && displayedChiffresScope && viewBoxWidth !== target.viewBox.baseVal.width) {
-              drawChiffresPayroll(displayedChiffresScope.payrollEarly.points);
+              drawChiffresPayroll(displayedChiffresScope.payrollEarly.points, updatePayrollRail, scopeLabel());
             }
           });
           chiffresPayrollObserver.observe(document.getElementById(chiffresPayrollChart.chartSvgId));

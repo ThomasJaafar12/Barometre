@@ -28,6 +28,10 @@
       <circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.55"/>
       <path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
     </symbol>
+    <symbol id="pdf-doc" viewBox="0 0 24 24">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M14 3v5h5M12 10.5v6m-2.5-2.5L12 16.5l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
   </svg>
 
   <div class="workspace">
@@ -43,6 +47,10 @@
 
         <div class="header-meta">
           <p class="edition"><span class="edition-date">__PUBLICATION_DATE_LABEL__</span> · N°__PUBLICATION_ISSUE_NUMBER__</p>
+          <a data-report-link class="header-pdf-btn" href="barometre_rapport.html">
+            <svg class="icon" aria-hidden="true"><use href="#pdf-doc"/></svg>
+            <span>Générer un PDF</span>
+          </a>
         </div>
       </header>
 

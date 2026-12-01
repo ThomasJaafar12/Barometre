@@ -1,17 +1,16 @@
       const departmentSnapshotGeometries = new WeakMap();
       const departmentTreemapLayouts = new WeakMap();
-      const DEPARTMENT_MISSING_COLOR = "#E2E8F0";
 
-      function departmentSnapshotPalette() {
-        const { positive: [lightGreen, green], neutral, negative: [lightRed, red] } = treemapPalette();
-        return [green, lightGreen, neutral, lightRed, red];
+      function departmentSnapshotPalette(polarity = "lower-better") {
+        return datavizSemanticStops(polarity);
       }
 
-      function buildDepartmentSnapshot(departments, palette = departmentSnapshotPalette()) {
+      function buildDepartmentSnapshot(departments, palette = departmentSnapshotPalette("lower-better")) {
+        const normalizedPalette = palette.map((stop) => (typeof stop === "string" ? { hex: stop, ink: "#0F1E36" } : stop));
         const records = Array.from(departments.values()).filter(({ value }) => Number.isFinite(value));
         const values = records.map(({ value }) => value).sort(d3.ascending);
         const distinct = [...new Set(values)];
-        const classCount = Math.min(distinct.length, palette.length);
+        const classCount = Math.min(distinct.length, normalizedPalette.length);
         const cuts = d3.range(1, classCount).map((index) => {
           if (distinct.length > 12) return d3.quantileSorted(values, index / classCount);
           const position = Math.round(index * distinct.length / classCount) - 1;
@@ -19,16 +18,21 @@
         });
         const thresholds = [...new Set(cuts)].filter((cut) => cut > values[0]);
         if (!thresholds.length && classCount > 1) thresholds.push(distinct[1]);
-        const colors = thresholds.length
-          ? d3.range(thresholds.length + 1).map((index) => palette[Math.round(index * (palette.length - 1) / thresholds.length)])
-          : [palette[Math.floor(palette.length / 2)]];
-        const scale = d3.scaleThreshold(thresholds, colors);
-        const fill = ({ value }) => Number.isFinite(value) ? scale(value) : DEPARTMENT_MISSING_COLOR;
+        const binStops = thresholds.length
+          ? d3.range(thresholds.length + 1).map((index) => normalizedPalette[Math.round(index * (normalizedPalette.length - 1) / thresholds.length)])
+          : [normalizedPalette[Math.floor(normalizedPalette.length / 2)]];
+        const colors = binStops.map((stop) => stop.hex);
+        const scale = d3.scaleThreshold(thresholds, binStops);
+        const indexScale = d3.scaleThreshold(thresholds, d3.range(binStops.length));
+        const styleFor = ({ value }) => (Number.isFinite(value) ? scale(value) : DATAVIZ_MISSING_STYLE);
+        const binFor = ({ value }) => (Number.isFinite(value) ? indexScale(value) : -1);
+        const fill = (department) => styleFor(department).hex;
+        const mean = d3.mean(values);
         const highest = d3.least(records, (a, b) => b.value - a.value || a.name.localeCompare(b.name, "fr"));
-        return { departments, thresholds, colors, values, highest, fill };
+        return { departments, thresholds, binStops, colors, values, mean, highest, styleFor, binFor, fill };
       }
 
-      function renderDepartmentSnapshotLegend(legend, { thresholds, colors, values, departments }, formatValue) {
+      function renderDepartmentSnapshotLegend(legend, { thresholds, colors, values }, formatValue) {
         function makeKey(color, label) {
           const key = textElement("span", "", "trar-color-key");
           const swatch = textElement("i", "");
@@ -45,7 +49,6 @@
           else if (lower !== undefined) interval = `≥ ${formatValue(lower)}`;
           return makeKey(color, interval);
         }) : [];
-        if (values.length < departments.size) items.push(makeKey(DEPARTMENT_MISSING_COLOR, "Donnée indisponible"));
         legend.replaceChildren(...items);
       }
 
@@ -53,12 +56,12 @@
         let geometry = departmentSnapshotGeometries.get(features);
         if (geometry) return geometry;
         const collection = { type: "FeatureCollection", features };
-        const path = d3.geoPath(d3.geoMercator().fitSize([700, 520], collection));
+        const path = d3.geoPath(d3.geoMercator().fitSize([680, 440], collection));
         const [[x0, y0], [x1, y1]] = path.bounds(collection);
-        const pad = 26;
+        const pad = 10;
         const viewBox = Number.isFinite(x0)
           ? [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].join(" ")
-          : "0 0 700 520";
+          : "0 0 680 440";
         const paths = new Map(features.map((feature) => [feature.properties.code, path(feature)]));
         const centroids = new Map(features.map((feature) => [feature.properties.code, path.centroid(feature)]));
         geometry = { viewBox, paths, centroids };
@@ -80,9 +83,9 @@
         return marks;
       }
 
-      function renderDepartmentSnapshotTreemap(svg, features, getDepartment, fill, formatValue) {
-        const width = 660;
-        const height = 470;
+      function renderDepartmentSnapshotTreemap(svg, features, getDepartment, fill, ink, formatValue) {
+        const width = 760;
+        const height = 530;
         let layout = departmentTreemapLayouts.get(features);
         if (!layout) {
           const children = d3.groups(features, ({ properties }) => properties.region)
@@ -92,7 +95,7 @@
           d3.treemap().tile(d3.treemapSquarify.ratio(1)).size([width, height])
             .paddingInner((node) => node.depth === 0 ? 4 : 2)
             .paddingLeft(3).paddingRight(3).paddingBottom(3)
-            .paddingTop((node) => node.depth === 1 && node.y1 - node.y0 >= 38 ? 18 : 3).round(true)(root);
+            .paddingTop((node) => node.depth === 1 && node.y1 - node.y0 >= 34 ? 16 : 3).round(true)(root);
           layout = root.children || [];
           departmentTreemapLayouts.set(features, layout);
         }
@@ -106,8 +109,8 @@
           });
         groups.attr("transform", (node) => `translate(${node.x0},${node.y0})`);
         groups.select("rect").attr("width", (node) => node.x1 - node.x0).attr("height", (node) => node.y1 - node.y0);
-        groups.select(".trar-region-text").attr("x", 5).attr("y", 12).text((node) => {
-          if (node.y1 - node.y0 < 38) return "";
+        groups.select(".trar-region-text").attr("x", 5).attr("y", 11.5).text((node) => {
+          if (node.y1 - node.y0 < 34) return "";
           const name = regionsByCode.get(node.data.code)?.name || node.data.code;
           const maxChars = Math.floor((node.x1 - node.x0 - 10) / 5.8);
           return name.length <= maxChars ? name : maxChars >= 4 ? `${name.slice(0, maxChars - 1)}…` : "";
@@ -123,51 +126,74 @@
         tiles.attr("transform", (node) => `translate(${node.x0 - node.parent.x0},${node.y0 - node.parent.y0})`);
         const tileWidth = (node) => node.x1 - node.x0;
         const tileHeight = (node) => node.y1 - node.y0;
-        const showValue = (node) => tileWidth(node) >= 44 && tileHeight(node) >= 30;
+        const hasValue = (node) => Number.isFinite(getDepartment(node)?.value);
+        const fitTileText = (textNode, baseSize, maxWidth, minSize) => {
+          textNode.style.fontSize = `${baseSize}px`;
+          const measured = textNode.getComputedTextLength?.() || 0;
+          if (measured > maxWidth && maxWidth > 0) {
+            textNode.style.fontSize = `${Math.max(minSize, baseSize * (maxWidth / measured)).toFixed(2)}px`;
+          }
+        };
         tiles.select("rect").attr("width", tileWidth).attr("height", tileHeight).attr("fill", fill);
         tiles.select(".trar-tile-code").attr("x", (node) => tileWidth(node) / 2)
-          .attr("y", (node) => tileHeight(node) / 2 - (showValue(node) ? 5 : 0))
-          .text((node) => tileWidth(node) >= 18 && tileHeight(node) >= 14 ? node.data.code : "");
+          .attr("y", (node) => tileHeight(node) / 2 - (hasValue(node) ? (tileHeight(node) >= 34 ? 6 : 5) : 0))
+          .style("fill", ink)
+          .text((node) => tileWidth(node) >= 18 && tileHeight(node) >= 14 ? node.data.code : "")
+          .each(function(node) {
+            fitTileText(this, tileHeight(node) >= 34 ? 11 : 10, Math.max(10, tileWidth(node) - 4), 7.5);
+          });
         tiles.select(".trar-tile-rate").attr("x", (node) => tileWidth(node) / 2)
-          .attr("y", (node) => tileHeight(node) / 2 + 8)
-          .text((node) => showValue(node) ? formatValue(getDepartment(node).value) : "");
+          .attr("y", (node) => tileHeight(node) / 2 + (tileHeight(node) >= 34 ? 7.5 : 6.5))
+          .style("fill", ink)
+          .text((node) => hasValue(node) ? formatValue(getDepartment(node).value) : "")
+          .each(function(node) {
+            if (!hasValue(node)) return;
+            fitTileText(this, tileHeight(node) >= 34 ? 9.5 : 8.5, Math.max(10, tileWidth(node) - 5), 6.8);
+          });
         return tiles;
       }
 
-      function renderDepartmentSnapshotLabels(svg, features, departments, selected, formatValue) {
+      function renderDepartmentSnapshotLabels(svg, features, departments, selected, styleFor, formatValue) {
         const { centroids } = departmentSnapshotGeometry(features);
         const labels = features.flatMap(({ properties: { code } }) => {
-          const { value } = departments.get(code);
+          const department = departments.get(code);
+          const { value } = department;
+          const ink = styleFor(department).ink;
           const [x, y] = centroids.get(code);
           if (!Number.isFinite(x) || !Number.isFinite(y)) return [];
-          if (code !== selected || !Number.isFinite(value)) return [{ code, x, y, text: code, className: "trar-map-label" }];
+          if (code !== selected || !Number.isFinite(value)) return [{ code, x, y, ink, text: code, className: "trar-map-label" }];
           return [
-            { code, x, y: y - 7, text: code, className: "trar-map-label" },
-            { code, x, y: y + 9, text: formatValue(value), className: "trar-map-sublabel" },
+            { code, x, y: y - 7, ink, text: code, className: "trar-map-label" },
+            { code, x, y: y + 9, ink, text: formatValue(value), className: "trar-map-sublabel" },
           ];
         });
         svg.selectAll("g.trar-map-labels").data([null]).join("g").attr("class", "trar-map-labels")
           .attr("aria-hidden", "true").selectAll("text").data(labels, ({ code, className }) => `${code}:${className}`)
           .join("text").attr("class", ({ className }) => className)
-          .attr("x", ({ x }) => x).attr("y", ({ y }) => y).text(({ text }) => text);
+          .attr("x", ({ x }) => x).attr("y", ({ y }) => y).style("fill", ({ ink }) => ink).text(({ text }) => text);
       }
 
       function renderDepartmentSnapshot({
         mapSvg, treemapSvg, legend, features, national, label, selected, departments, palette,
-        formatValue, formatLegendValue = formatValue, describe, onSelect,
+        formatValue, formatLegendValue = formatValue, describe, describeAnalytical = null, onSelect,
         snapshot = buildDepartmentSnapshot(departments, palette),
       }) {
-        const { departments: records, highest, values, fill } = snapshot;
+        const { departments: records, highest, values, styleFor } = snapshot;
         let active = records.get(selected)?.hasHistory ? selected
           : highest?.code || Array.from(records.values()).find(({ hasHistory }) => hasHistory)?.code;
         const svg = d3.select(national ? treemapSvg : mapSvg);
+        const hatchUrl = ensureNdHatchPattern(svg, svg.attr("id") || (national ? "deptTreemap" : "deptMap"));
         const getDepartment = national
           ? (node) => records.get(node.data.code)
           : ({ properties }) => records.get(properties.code);
-        const fillMark = (item) => fill(getDepartment(item));
+        const fillMark = (item) => {
+          const dept = getDepartment(item);
+          return Number.isFinite(dept.value) ? styleFor(dept).hex : hatchUrl;
+        };
+        const inkMark = (item) => styleFor(getDepartment(item)).ink;
         dismissVizTooltip(national ? mapSvg : treemapSvg);
         const marks = national
-          ? renderDepartmentSnapshotTreemap(svg, features, getDepartment, fillMark, formatValue)
+          ? renderDepartmentSnapshotTreemap(svg, features, getDepartment, fillMark, inkMark, formatValue)
           : renderDepartmentSnapshotMap(svg, features, label, fillMark);
         marks.attr("data-code", (item) => getDepartment(item).code)
           .attr("aria-disabled", (item) => getDepartment(item).hasHistory ? null : "true");
@@ -175,7 +201,8 @@
         function updateSelection() {
           marks.classed("is-selected", (item) => getDepartment(item).code === active)
             .attr("aria-pressed", (item) => String(getDepartment(item).code === active));
-          if (!national) renderDepartmentSnapshotLabels(svg, features, records, active, formatValue);
+          marks.filter((item) => getDepartment(item).code === active).raise();
+          if (!national) renderDepartmentSnapshotLabels(svg, features, records, active, styleFor, formatValue);
         }
 
         bindVizTooltip(marks, {
@@ -183,11 +210,20 @@
             const { place, details } = describe(getDepartment(item));
             return `${place} · ${details}`;
           },
-          show: (position, item) => {
-            const { place, details } = describe(getDepartment(item));
-            showTooltip(position, place, details, true);
+          show: (position, item, element) => {
+            if (element) d3.select(element).raise();
+            if (describeAnalytical) {
+              showAnalyticalTooltip(position, describeAnalytical(getDepartment(item), snapshot));
+            } else {
+              const { place, details } = describe(getDepartment(item));
+              showTooltip(position, place, details, true);
+            }
           },
-          hide: hideTooltip,
+          hide: () => {
+            marks.filter((item) => getDepartment(item).code === active).raise();
+            if (describeAnalytical) hideAnalyticalTooltip();
+            else hideTooltip();
+          },
           arrowNavigation: true,
           activate: (item) => {
             const { code, hasHistory } = getDepartment(item);

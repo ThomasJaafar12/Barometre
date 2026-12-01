@@ -36,6 +36,15 @@ function createIndicatorCharts(container, hasCharts) {
       ? monthFormat.format(value)
       : `${Math.floor(value.getMonth() / 3) + 1}${value.getMonth() < 3 ? "er" : "e"} trimestre ${value.getFullYear()}`;
   };
+  const countUnits = {
+    salaries: { noun: "salariés", of: "de salariés" },
+    declarations: { noun: "déclarations", of: "de déclarations" },
+    procedures: { noun: "procédures", of: "de procédures" },
+    emplois: { noun: "emplois", of: "d’emplois" },
+    accords: { noun: "accords", of: "d’accords" },
+    autoEntrepreneurs: { noun: "auto-entrepreneurs", of: "d’auto-entrepreneurs" },
+  };
+  const countUnit = unit => countUnits[unit] || { noun: unit, of: `de ${unit}` };
   const valueLabel = (value, unit) => {
     if (!isValue(value)) return "Données indisponibles";
     if (unit === "percent") return `${number(value, 2)} %`;
@@ -44,7 +53,7 @@ function createIndicatorCharts(container, hasCharts) {
       if (value >= 1e6) return `${number(value / 1e6, 1)} millions d’euros`;
       return `${number(value)} euros`;
     }
-    return `${number(value)} ${unit === "salaries" ? "salariés" : unit === "declarations" ? "déclarations" : "procédures"}`;
+    return `${number(value)} ${countUnit(unit).noun}`;
   };
   const headlineValue = (value, unit) => {
     const headline = element("strong", "", "indicator-value");
@@ -52,13 +61,13 @@ function createIndicatorCharts(container, hasCharts) {
       headline.textContent = valueLabel(value, unit);
       return headline;
     }
-    const noun = unit === "salaries" ? "salariés" : unit === "declarations" ? "déclarations" : "procédures";
+    const { noun, of } = countUnit(unit);
     let amount = number(value);
     let label = noun;
     if (value >= 1e6) {
       const parts = compactFormat.formatToParts(value);
       amount = parts.filter(part => part.type !== "compact" && part.type !== "literal").map(part => part.value).join("");
-      label = `${parts.find(part => part.type === "compact").value} de ${noun}`;
+      label = `${parts.find(part => part.type === "compact").value} ${of}`;
     }
     headline.classList.add("indicator-count");
     headline.append(element("span", amount.replaceAll("\u202f", "\u00a0"), "indicator-amount"), document.createTextNode(" "), element("span", label, "indicator-unit"));
@@ -181,11 +190,13 @@ function createIndicatorCharts(container, hasCharts) {
     svgNode.classList.add("chart");
     card.append(svgNode);
     const isRate = indicator.unit === "percent";
+    const isEuros = indicator.unit === "euros";
     const maximum = Math.max(...points.filter(point => isValue(point.value)).map(point => point.value));
-    const divisor = isRate ? 1 : indicator.unit === "euros" ? 1e9 : maximum >= 1e6 ? 1e6 : maximum >= 1e3 ? 1e3 : 1;
-    const noun = indicator.unit === "salaries" ? "salariés" : indicator.unit === "declarations" ? "déclarations" : "procédures";
-    const unit = isRate ? "pourcentage" : indicator.unit === "euros" ? "milliards d’euros"
-      : `${divisor === 1e6 ? "millions de " : divisor === 1e3 ? "milliers de " : ""}${noun}`;
+    const divisor = isRate ? 1 : maximum >= 1e9 ? 1e9 : maximum >= 1e6 ? 1e6 : maximum >= 1e3 ? 1e3 : 1;
+    const { noun, of } = countUnit(indicator.unit);
+    const euroUnit = divisor === 1e9 ? "milliards d’euros" : divisor === 1e6 ? "millions d’euros" : divisor === 1e3 ? "milliers d’euros" : "euros";
+    const unit = isRate ? "pourcentage" : isEuros ? euroUnit
+      : divisor === 1e6 ? `millions ${of}` : divisor === 1e3 ? `milliers ${of}` : noun;
     const data = points.map(point => ({ ...point, time: new Date(point.date + "T00:00:00"), level: isValue(point.value) ? point.value / divisor : null }));
     const svg = d3.select(svgNode);
     const descriptionId = "brief-chart-description-" + indicator.key;
@@ -274,6 +285,7 @@ function createIndicatorCharts(container, hasCharts) {
       card.id = "indicateur-" + indicator.key;
       card.dataset.indicator = indicator.key;
       card.dataset.unit = indicator.unit;
+      card.dataset.polarity = indicator.polarity || (indicator.unit === "percent" ? "inverse" : "standard");
       const title = element("h3", indicator.label);
       title.id = card.id + "-titre";
       card.setAttribute("aria-labelledby", title.id);

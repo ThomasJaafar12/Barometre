@@ -7,6 +7,7 @@
 
       function renderSectorRanking(config) {
         const container = document.getElementById(config.containerId);
+        if (!container) return;
         if (!config.rows.length) {
           container.replaceChildren(textElement("div", config.emptyMessage, "delai-empty-table"));
           sectorRankingViews.delete(container);
@@ -15,79 +16,98 @@
 
         const showRank = config.showRank !== false;
         const interactive = Boolean(config.onSelect);
+        const polarity = config.polarity || "standard";
         let view = sectorRankingViews.get(container);
-        if (!view || view.showRank !== showRank || view.interactive !== interactive || view.table.parentNode !== container) {
-          const table = document.createElement("table");
-          const head = document.createElement("thead");
-          const headings = document.createElement("tr");
-          [["#", "delai-th-rank"], ["Secteur", "delai-th-sector"], ["", "delai-th-mt"], ["", "delai-th-yoy"]].forEach(([label, className]) => {
-            if (!showRank && className === "delai-th-rank") return;
-            const cell = textElement("th", label, className);
-            cell.scope = "col";
-            headings.append(cell);
-          });
-          head.append(headings);
-          const body = document.createElement("tbody");
-          table.append(head, body);
-          view = { table, body, showRank, interactive, rows: new Map(), config };
+        if (!view || view.showRank !== showRank || view.interactive !== interactive || view.list.parentNode !== container) {
+          const list = document.createElement("ul");
+          view = { list, showRank, interactive, rows: new Map(), config };
           sectorRankingViews.set(container, view);
-          container.replaceChildren(table);
+          container.replaceChildren(list);
         }
         view.config = config;
-        view.table.className = `delai-top-table sector-ranking-table ${config.tableClass || ""}`;
-        rankingText(view.table.querySelector(".delai-th-sector"), config.labelHeader || "Secteur");
-        rankingText(view.table.querySelector(".delai-th-mt"), config.valueLabel);
-        rankingText(view.table.querySelector(".delai-th-yoy"), config.changeLabel || "Évol. 1 an");
+        view.list.className = `chrono-ranking-list${showRank ? "" : " is-no-rank"}${config.tableClass ? ` ${config.tableClass}` : ""}`;
+
         const currentKeys = new Set();
         config.rows.forEach((sector, index) => {
           const key = sector.key;
           currentKeys.add(key);
           let entry = view.rows.get(key);
           if (!entry) {
-            const row = document.createElement("tr");
-            const rank = textElement("td", "", "delai-td-rank");
-            const labelCell = document.createElement("td");
-            const label = textElement(interactive ? "button" : "span", "", interactive ? "sector-ranking-link" : "delai-sector-name");
+            const item = document.createElement("li");
+            item.className = "chrono-ranking-item";
+            const btn = document.createElement(interactive ? "button" : "div");
+            btn.className = `chrono-ranking-btn${interactive ? "" : " is-static"}`;
             if (interactive) {
-              label.type = "button";
-              label.addEventListener("click", () => view.config.onSelect(key));
+              btn.type = "button";
+              btn.addEventListener("click", () => view.config.onSelect(key));
             }
-            labelCell.append(label);
-            const value = textElement("td", "", "delai-td-mt mono");
-            const change = document.createElement("td");
-            if (showRank) row.append(rank);
-            row.append(labelCell, value, change);
-            entry = { row, rank, label, value, change };
+            const rank = textElement("span", "", "chrono-rank-num");
+            const main = textElement("span", "", "chrono-rank-main");
+            const labelLine = textElement("span", "", "chrono-rank-line");
+            const codeBadge = textElement("span", "", "chrono-rank-code");
+            const nameText = textElement("span", "", "chrono-rank-name");
+            labelLine.append(codeBadge, nameText);
+            const subText = textElement("span", "", "chrono-rank-sub");
+            subText.hidden = true;
+            main.append(labelLine, subText);
+
+            const figures = textElement("span", "", "chrono-rank-figures");
+            const value = textElement("span", "", "chrono-rank-val");
+            const change = textElement("span", "", "chrono-rank-yoy");
+            figures.append(value, change);
+
+            if (showRank) btn.append(rank);
+            btn.append(main, figures);
+            item.append(btn);
+
+            item.addEventListener("pointerenter", () => view.config.onHover?.(entry.sector));
+            item.addEventListener("pointerleave", () => view.config.onHover?.(null));
+
+            entry = { item, btn, rank, codeBadge, nameText, subText, value, change, sector };
             view.rows.set(key, entry);
           }
-          const { row, rank, label, value, change } = entry;
+          entry.sector = sector;
+          const { item, btn, rank, codeBadge, nameText, subText, value, change } = entry;
           const isSelected = config.selectedKey != null && key === config.selectedKey;
-          row.className = `delai-top-row${isSelected ? " is-active" : ""}`;
+          btn.classList.toggle("is-active", isSelected);
           rankingText(rank, index + 1);
-          rankingText(label, config.formatLabel ? config.formatLabel(sector) : employmentSectorDisplayLabel(sector));
+
+          const fullLabel = config.formatLabel ? config.formatLabel(sector) : employmentSectorDisplayLabel(sector);
+          const split = chronoSplitSectorLabel(fullLabel);
+          codeBadge.hidden = !split.code;
+          rankingText(codeBadge, split.code);
+          rankingText(nameText, split.name || fullLabel);
+          const sub = config.subLabel ? config.subLabel(sector) : "";
+          subText.hidden = !sub;
+          rankingText(subText, sub);
+
           if (interactive) {
-            label.title = sector.label;
-            label.setAttribute("aria-label", config.selectionLabel ? config.selectionLabel(sector) : `Afficher le secteur ${sector.label}`);
-            if (config.selectedKey != null) label.setAttribute("aria-pressed", String(isSelected));
-            else label.removeAttribute("aria-pressed");
+            btn.title = sector.label || fullLabel;
+            btn.setAttribute("aria-label", config.selectionLabel ? config.selectionLabel(sector) : `Afficher le secteur ${sector.label || fullLabel}`);
+            if (config.selectedKey != null) btn.setAttribute("aria-pressed", String(isSelected));
+            else btn.removeAttribute("aria-pressed");
           } else if (isSelected) {
-            label.setAttribute("aria-current", "true");
+            btn.setAttribute("aria-current", "true");
           } else {
-            label.removeAttribute("aria-current");
+            btn.removeAttribute("aria-current");
           }
+
           rankingText(value, config.formatValue(sector.value));
           if (config.formatSecondary) {
-            change.className = "delai-td-yoy mono trend-flat";
+            change.className = "chrono-rank-yoy trend-flat";
+            change.dataset.tone = "neutral";
             rankingText(change, config.formatSecondary(sector));
           } else {
-            change.className = `delai-td-yoy mono ${sector.yoy > 0 ? "trend-up" : sector.yoy < 0 ? "trend-down" : "trend-flat"}`;
+            const tone = chronoTone(sector.yoy, polarity);
+            change.className = `chrono-rank-yoy ${sector.yoy > 0 ? "trend-up" : sector.yoy < 0 ? "trend-down" : "trend-flat"}`;
+            change.dataset.tone = tone;
             rankingText(change, (config.formatChange || employmentSignedPercent)(sector.yoy));
           }
-          if (view.body.children[index] !== row) view.body.insertBefore(row, view.body.children[index] || null);
+          if (view.list.children[index] !== item) view.list.insertBefore(item, view.list.children[index] || null);
         });
         view.rows.forEach((entry, key) => {
           if (currentKeys.has(key)) return;
-          entry.row.remove();
+          entry.item.remove();
           view.rows.delete(key);
         });
       }

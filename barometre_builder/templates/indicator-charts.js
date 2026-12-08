@@ -299,8 +299,22 @@ function createIndicatorCharts(container, hasCharts) {
       date.append(icon("clock"), element("span", latest ? period(latest.date, indicator.frequency) : "Ce territoire n’est pas documenté dans la source fournie."));
       const trend = isValue(latest?.yearlyChange) && latest.yearlyChange !== 0 ? latest.yearlyChange > 0 ? "up" : "down" : "neutral";
       const change = element("span", "", "indicator-change trend-" + trend);
-      if (trend !== "neutral") change.append(icon(trend));
-      change.append(element("span", changeLabel(latest?.yearlyChange, indicator.unit)));
+      change.setAttribute("aria-label", changeLabel(latest?.yearlyChange, indicator.unit));
+      if (!isValue(latest?.yearlyChange)) {
+        change.append(element("span", "Comparaison annuelle indisponible", "indicator-change-horizon"));
+      } else {
+        const arrow = element("span", "", "indicator-change-arrow");
+        arrow.setAttribute("aria-hidden", "true");
+        const numText = latest.yearlyChange === 0
+          ? "Stable"
+          : `${latest.yearlyChange > 0 ? "Hausse" : "Baisse"} de ${changeAmount(Math.abs(latest.yearlyChange), indicator.unit)}`;
+        change.append(
+          arrow,
+          element("span", numText, "indicator-change-num"),
+          document.createTextNode(" "),
+          element("span", "sur un an", "indicator-change-horizon"),
+        );
+      }
       subline.append(date, change);
       metric.append(headlineValue(latest?.value, indicator.unit), subline);
       card.append(heading, element("p", indicator.definition, "definition"), metric);

@@ -294,18 +294,18 @@
   function toneColors(v, invert = false, neutral = false) {
     const NLG = globalThis.BarometreNLG;
     if (neutral || !NLG.finite(v) || Math.abs(v) < 0.004) {
-      return { bg: '#FFFFFF', stroke: '#D9E2EC', fg: '#526278' };
+      return { bg: '#FFFFFF', stroke: '#D9E2EC', fg: '#475569' };
     }
     const positiveGood = invert ? v < 0 : v > 0;
     return positiveGood
-      ? { bg: '#ECFDF5', stroke: '#A7F3D0', fg: '#065F46' }
-      : { bg: '#FFF1F2', stroke: '#FECDD3', fg: '#9F1239' };
+      ? { bg: '#ECFDF5', stroke: '#A7F3D0', fg: '#047857' }
+      : { bg: '#FFF1F2', stroke: '#FECDD3', fg: '#C81E45' };
   }
 
   function deltaTextColor(v, invert = false) {
     const NLG = globalThis.BarometreNLG;
     if (!NLG.finite(v) || Math.abs(v) < 0.004) return C.muted;
-    return (invert ? v < 0 : v > 0) ? C.emerald : C.rose;
+    return (invert ? v < 0 : v > 0) ? '#047857' : '#C81E45';
   }
 
   function deltaCell(txt, x, y, val, fontSize = 8.0, invert = false, fontWeight = 600) {
@@ -313,14 +313,64 @@
     return `<text x="${Number(x).toFixed(1)}" y="${Number(y).toFixed(1)}" text-anchor="end" font-family="${FONT_S}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${col}">${esc(txt)}</text>`;
   }
 
+  function trendMarkerSvg(val, mx, cy, color, w = 4.8, h = 4.2) {
+    if (val >= 0.004) {
+      return `<polygon points="${mx.toFixed(1)},${(cy - h / 2).toFixed(1)} ${(mx - w / 2).toFixed(1)},${(cy + h / 2).toFixed(1)} ${(mx + w / 2).toFixed(1)},${(cy + h / 2).toFixed(1)}" fill="${color}"/>`;
+    }
+    if (val <= -0.004) {
+      return `<polygon points="${mx.toFixed(1)},${(cy + h / 2).toFixed(1)} ${(mx - w / 2).toFixed(1)},${(cy - h / 2).toFixed(1)} ${(mx + w / 2).toFixed(1)},${(cy - h / 2).toFixed(1)}" fill="${color}"/>`;
+    }
+    return `<circle cx="${mx.toFixed(1)}" cy="${cy.toFixed(1)}" r="1.5" fill="${color}"/>`;
+  }
+
   function pillBadge(txt, x, y, val, align = 'left', fontSize = 9.2, invert = false, neutral = false) {
+    const NLG = globalThis.BarometreNLG;
     const t = toneColors(val, invert, neutral);
-    const pw = Math.max(44, estWidth(txt, fontSize, true) + 12);
-    const px = align === 'right' ? x - pw : align === 'center' ? x - pw / 2 : x;
-    return `<g>`
-      + `<rect x="${px.toFixed(1)}" y="${y.toFixed(1)}" width="${pw.toFixed(1)}" height="16.5" rx="8.25" fill="${t.bg}" stroke="${t.stroke}" stroke-width="0.9"/>`
-      + `<text x="${(px + pw / 2).toFixed(1)}" y="${(y + 11.4).toFixed(1)}" text-anchor="middle" font-family="${FONT_S}" font-size="${fontSize}" font-weight="600" fill="${t.fg}">${esc(txt)}</text>`
-      + `</g>`;
+    const baseY = y + 11.4;
+    if (neutral) {
+      const anchor = align === 'right' ? 'end' : align === 'center' ? 'middle' : 'start';
+      return `<text x="${Number(x).toFixed(1)}" y="${baseY.toFixed(1)}" text-anchor="${anchor}" font-family="${FONT_S}" font-size="${fontSize.toFixed(1)}" font-weight="600" fill="#526278">${esc(txt)}</text>`;
+    }
+    const raw = String(txt ?? '').trim();
+    const numFs = fontSize + 0.6;
+    const horFs = Math.max(6.8, fontSize - 0.3);
+    let prefixPart = '';
+    let numPart = raw;
+    let horPart = '';
+    const mHorizon = raw.match(/^([+\u2212-]?\s*[\d\s\u00a0\u202f,.]+\s*(?:%|pt))\s+((?:sur|\/)\s+1\s+an)$/i);
+    const mPrefix = !mHorizon && raw.match(/^(VT)\s+([+\u2212-]?\s*[\d\s\u00a0\u202f,.]+\s*(?:%|pt))$/i);
+    if (mHorizon) {
+      numPart = mHorizon[1].trim();
+      horPart = mHorizon[2].trim();
+    } else if (mPrefix) {
+      prefixPart = `${mPrefix[1]} `;
+      numPart = mPrefix[2].trim();
+    }
+    const textW = (prefixPart ? estWidth(prefixPart, horFs, false) : 0)
+      + estWidth(numPart, numFs, true)
+      + (horPart ? estWidth(` ${horPart}`, horFs, false) : 0);
+    const hasMarker = NLG.finite(val);
+    const markerOffset = 5.0;
+    const markerGap = hasMarker ? 7.6 : 0;
+    let textX = Number(x);
+    let anchor = 'start';
+    let mx = textX - markerOffset;
+    if (align === 'right') {
+      anchor = 'end';
+      mx = textX - textW - markerOffset;
+    } else if (align === 'center') {
+      const totalW = textW + markerGap;
+      textX = textX - totalW / 2 + markerGap;
+      mx = textX - markerOffset;
+    } else {
+      textX = textX + markerGap;
+      mx = textX - markerOffset;
+    }
+    const marker = hasMarker ? trendMarkerSvg(val, mx, baseY - numFs * 0.34, t.fg) : '';
+    const tspans = (prefixPart ? `<tspan font-size="${horFs.toFixed(1)}" font-weight="600" fill="#526278">${esc(prefixPart)}</tspan>` : '')
+      + `<tspan font-size="${numFs.toFixed(1)}" font-weight="800" fill="${t.fg}">${esc(numPart)}</tspan>`
+      + (horPart ? `<tspan font-size="${horFs.toFixed(1)}" font-weight="500" fill="#526278"> ${esc(horPart)}</tspan>` : '');
+    return `<g>${marker}<text x="${textX.toFixed(1)}" y="${baseY.toFixed(1)}" text-anchor="${anchor}" font-family="${FONT_S}">${tspans}</text></g>`;
   }
 
   function highlightTag(txt, x, y, bg, fg, fontSize = 9.2) {
@@ -494,12 +544,16 @@
       const scD = 0.36;
       const oxD = dx + (dromW - 100 * scD) / 2;
       const oyD = dy + 16;
+      const valW = estWidth(valTxt, 7.2, true);
+      const dromMarker = (globalThis.BarometreNLG.finite(val) && Math.abs(val) >= 0.004)
+        ? trendMarkerSvg(val, dx + dromW - 5 - valW - 4.0, dy + dromH - 8.9, t.fg, 4.0, 3.5)
+        : '';
       return `<g>`
         + `<rect x="${dx}" y="${dy}" width="${dromW}" height="${dromH}" rx="7" fill="${C.white}" fill-opacity="0.95" stroke="${isSel && !scope.isFR ? C.blue : C.lineStrong}" stroke-width="${isSel && !scope.isFR ? 1.4 : 0.8}"/>`
         + `<text x="${dx + 6}" y="${dy + 12}" font-family="${FONT_D}" font-size="7.2" font-weight="700" fill="${C.ink}">${esc(info.name)}</text>`
         + `<g transform="translate(${oxD.toFixed(1)}, ${oyD.toFixed(1)}) scale(${scD})"><path d="${meta.map.drom[code].d}" fill="${fill}" stroke="#475569" stroke-width="1.4"/></g>`
-        + `<rect x="${dx + dromW - 40}" y="${dy + dromH - 16}" width="36" height="12.5" rx="6" fill="${t.bg}" stroke="${t.stroke}" stroke-width="0.6"/>`
-        + `<text x="${dx + dromW - 22}" y="${dy + dromH - 7.3}" text-anchor="middle" font-family="${FONT_S}" font-size="6.5" font-weight="700" fill="${t.fg}">${esc(valTxt)}</text>`
+        + dromMarker
+        + `<text x="${dx + dromW - 5}" y="${dy + dromH - 6.5}" text-anchor="end" font-family="${FONT_S}" font-size="7.2" font-weight="800" fill="${t.fg}">${esc(valTxt)}</text>`
         + `</g>`;
     }).join('');
 

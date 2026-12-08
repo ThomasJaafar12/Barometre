@@ -80,17 +80,32 @@
         badge.hidden = value == null || !Number.isFinite(change);
         if (badge.hidden) {
           badge.textContent = "";
+          badge.removeAttribute("aria-label");
           delete badge.dataset.trend;
+          delete badge.dataset.dir;
           return;
         }
         const digits = isRate ? 2 : 1;
         const direction = Math.abs(change) < 0.5 * 10 ** -digits ? 0 : Math.sign(change);
         const sign = direction > 0 ? "+" : direction < 0 ? "−" : "";
         const unit = isRate ? "pt" : "%";
-        badge.textContent = `${sign}${frNumber(Math.abs(change), digits)} ${unit} sur 1 an`;
+        const valueText = `${sign}${frNumber(Math.abs(change), digits)} ${unit}`;
+        const fullText = `${valueText} sur 1 an`;
         const lowerIsFavorable = ["trar90", "pcol", "jobs", "delai"].includes(indicator.key);
         const trend = lowerIsFavorable ? -direction : direction;
+        badge.dataset.dir = direction > 0 ? "up" : direction < 0 ? "down" : "flat";
         badge.dataset.trend = trend > 0 ? "favorable" : trend < 0 ? "unfavorable" : "stable";
+        badge.setAttribute("aria-label", fullText);
+        const arrow = document.createElement("span");
+        arrow.className = "hero-kpi-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        const num = document.createElement("span");
+        num.className = "hero-kpi-num";
+        num.textContent = valueText;
+        const horizon = document.createElement("span");
+        horizon.className = "hero-kpi-horizon";
+        horizon.textContent = "sur 1 an";
+        badge.replaceChildren(arrow, num, " ", horizon);
       }
 
       const cockpitTitle = document.getElementById("cockpitScopeName");

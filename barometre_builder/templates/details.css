@@ -2352,7 +2352,7 @@
     }
 
     #cockpitKpis .label { line-height: 1.22; }
-    #cockpitKpis .meta { line-height: 1.25; }
+    #cockpitKpis .meta { color: #64748b; font-size: 11.5px; font-weight: 500; line-height: 1.25; }
     #cockpitKpis strong {
       font-size: clamp(1.25rem, 22cqi, 2.6rem);
       letter-spacing: -.045em !important;
@@ -2619,21 +2619,52 @@
       gap: 6px;
       margin-top: auto;
     }
-    #heroKpis .meta { color: #526278; font-size: 12px; font-weight: 650; line-height: 1.35; }
+    #heroKpis .meta { color: #64748b; font-size: 11.5px; font-weight: 500; line-height: 1.35; }
     .hero-kpi-change {
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: nowrap;
+      gap: 4px;
       max-width: 100%;
-      padding: 2px 8px;
-      border: 1px solid #d9e2ec;
-      border-radius: 999px;
-      background: #fff;
-      color: #526278;
-      font-size: 10.5px;
-      font-weight: 600;
-      line-height: 1.6;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
     }
-    .hero-kpi-change[data-trend="favorable"] { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-    .hero-kpi-change[data-trend="unfavorable"] { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+    .hero-kpi-change[hidden] { display: none; }
+    .hero-kpi-change[data-trend="favorable"] { color: #047857; }
+    .hero-kpi-change[data-trend="unfavorable"] { color: #C81E45; }
+    .hero-kpi-change[data-trend="stable"] { color: #475569; }
+    .hero-kpi-arrow {
+      display: inline-flex;
+      align-items: center;
+      align-self: center;
+      font-size: 9px;
+      line-height: 1;
+      transform: translateY(-0.5px);
+    }
+    .hero-kpi-change[data-dir="up"] .hero-kpi-arrow::before { content: "\25B2"; }
+    .hero-kpi-change[data-dir="down"] .hero-kpi-arrow::before { content: "\25BC"; }
+    .hero-kpi-change[data-dir="flat"] .hero-kpi-arrow::before { content: "\2022"; }
+    .hero-kpi-num {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: currentColor;
+    }
+    .hero-kpi-horizon {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #526278;
+    }
     @media (max-width: 480px) {
       #heroPanel { gap: 16px; padding: 16px; }
       #heroKpis { gap: 8px; }
@@ -5174,28 +5205,52 @@
     /* Écart par rapport au taux de référence */
     .trar-benchmark-gap {
       display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      align-items: baseline;
+      gap: 4px;
       margin-top: 10px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      background: #F1F5F9;
-      color: #1E293B;
-      font: 600 0.76rem/1.3 var(--trar-font);
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #526278;
+      font: 500 11.5px/1.3 var(--trar-font);
     }
 
     .trar-benchmark-gap strong {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
       font-variant-numeric: tabular-nums;
+      color: #475569;
     }
 
     .trar-benchmark-gap.is-higher {
-      background: #FFF1F2;
-      color: #9F1239;
+      background: transparent;
+      color: #526278;
+    }
+    .trar-benchmark-gap.is-higher strong {
+      color: #C81E45;
+    }
+    .trar-benchmark-gap.is-higher strong::before {
+      content: "\25B2";
+      font-size: 8.5px;
+      align-self: center;
     }
 
     .trar-benchmark-gap.is-lower {
-      background: #ECFDF5;
-      color: #065F46;
+      background: transparent;
+      color: #526278;
+    }
+    .trar-benchmark-gap.is-lower strong {
+      color: #047857;
+    }
+    .trar-benchmark-gap.is-lower strong::before {
+      content: "\25BC";
+      font-size: 8.5px;
+      align-self: center;
     }
 
     @media (max-width: 1120px) {
@@ -5869,12 +5924,12 @@
       color: #55647a;
     }
 
-    /* Inline Delta Pills (matching V1 .delta-pill) */
+    /* Inline Delta Text (Flèche + gras sans cellule) */
     .story .employment-dashboard-panel .employment-dashboard-stats,
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stats {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px 10px;
       flex-wrap: wrap;
       margin: 9px 0 0;
     }
@@ -5882,27 +5937,32 @@
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stat {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid #e2e8f0;
-      background: #f1f5f9;
+      gap: 3px;
+      padding: 0;
+      border-radius: 0;
+      border: 0;
+      background: transparent;
       color: #475569;
       box-shadow: none;
-      font: 600 11.5px/1.2 "Inter", system-ui, sans-serif;
+      font: 600 12px/1.25 "Inter", system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
+    }
+    .story .employment-dashboard-panel .employment-dashboard-stat + .employment-dashboard-stat,
+    .story #module-trar .trar-dashboard-panel .employment-dashboard-stat + .employment-dashboard-stat {
+      padding-left: 10px;
+      border-left: 1px solid #cbd5e1;
     }
     .story .employment-dashboard-panel .employment-dashboard-stat[data-tone="good"],
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stat[data-tone="good"] {
-      background: #ecfdf5;
-      color: #065f46;
-      border-color: #a7f3d0;
+      background: transparent;
+      color: #047857;
+      border-color: #cbd5e1;
     }
     .story .employment-dashboard-panel .employment-dashboard-stat[data-tone="bad"],
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stat[data-tone="bad"] {
-      background: #fff1f2;
-      color: #9f1239;
-      border-color: #fecdd3;
+      background: transparent;
+      color: #C81E45;
+      border-color: #cbd5e1;
     }
     .story .employment-dashboard-panel .employment-dashboard-trend,
     .story .pcol-dashboard-panel .employment-dashboard-trend.is-positive,
@@ -5930,9 +5990,9 @@
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stat-label {
       order: 2;
       margin: 0;
-      color: inherit;
-      font: 500 11.5px/1.2 "Inter", system-ui, sans-serif;
-      opacity: 0.85;
+      color: #526278;
+      font: 500 11px/1.2 "Inter", system-ui, sans-serif;
+      opacity: 1;
     }
     .story .employment-dashboard-panel .employment-dashboard-stat-label::after,
     .story #module-trar .trar-dashboard-panel .employment-dashboard-stat-label::after {
@@ -5942,7 +6002,9 @@
     .story #module-trar .trar-dashboard-panel .employment-dashboard-trend span {
       order: 3;
       color: inherit;
-      font-weight: 700;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
     }
 
     /* Min/Max Range Gauge */
@@ -6186,10 +6248,12 @@
       color: #55647a;
     }
     .chrono-rank-yoy[data-tone="good"] {
-      color: #065f46;
+      color: #047857;
+      font-weight: 700;
     }
     .chrono-rank-yoy[data-tone="bad"] {
-      color: #9f1239;
+      color: #C81E45;
+      font-weight: 700;
     }
 
     .chrono-ghost-chip[hidden],

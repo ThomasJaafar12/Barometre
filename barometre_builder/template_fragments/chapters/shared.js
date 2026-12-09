@@ -483,16 +483,39 @@
         return `${value > 0 ? "+" : ""}${formatPercent(value)}`;
       }
 
-      function renderEmploymentTrend(elementId, value, polarity = "standard", formatter = employmentSignedPercent) {
+      function renderEmploymentTrend(elementId, value, polarity = "standard", formatter = employmentSignedPercent, options = {}) {
         const element = typeof elementId === "string" ? document.getElementById(elementId) : elementId;
         if (!element) return;
-        const stateName = employmentTrendState(value);
-        const tone = chronoTone(value, polarity);
+        const unit = options.unit || "%";
+        const threshold = unit === "pt" ? 0.005 : 0.05;
+        const isFlat = !Number.isFinite(value) || Math.abs(value) < threshold;
+        const stateName = !Number.isFinite(value) ? "unknown" : isFlat ? "neutral" : value > 0 ? "positive" : "negative";
+        const tone = chronoTone(value, polarity, unit);
         element.classList.remove("is-positive", "is-negative", "is-neutral", "is-unknown");
         element.classList.add(`is-${stateName}`);
         element.dataset.tone = tone;
         const statWrap = element.closest(".employment-dashboard-stat");
-        if (statWrap) statWrap.dataset.tone = tone;
+        if (statWrap) {
+          statWrap.dataset.tone = tone;
+          let arrowEl = statWrap.querySelector(".employment-dashboard-stat-arrow");
+          if (!arrowEl) {
+            arrowEl = textElement("span", "", "employment-dashboard-stat-arrow");
+            arrowEl.setAttribute("aria-hidden", "true");
+            statWrap.prepend(arrowEl);
+          }
+          arrowEl.textContent = isFlat ? "•" : (value > 0 ? "▲" : "▼");
+
+          const labelEl = statWrap.querySelector(".employment-dashboard-stat-label");
+          const labelTxt = (labelEl?.textContent || "").toLowerCase();
+          const hz = options.horizon || (labelTxt.includes("mensuel") ? "GM" : labelTxt.includes("trimestriel") ? "GT" : "GA");
+          let hzEl = statWrap.querySelector(".employment-dashboard-stat-hz");
+          if (!hzEl) {
+            hzEl = textElement("abbr", hz, "employment-dashboard-stat-hz");
+            statWrap.append(hzEl);
+          }
+          hzEl.textContent = hz;
+          hzEl.title = CHRONO_HORIZON_META[hz] || hz;
+        }
         const text = formatter(value);
         const span = element.querySelector("span");
         if (span) span.textContent = text;
@@ -516,14 +539,37 @@
         emploi: { num: "03", label: "Conjoncture de l’emploi" },
       };
 
+      const CHRONO_MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+      const CHRONO_HORIZON_META = {
+        GA: "Glissement annuel (sur 1 an)",
+        GM: "Glissement mensuel (sur 1 mois)",
+        GT: "Glissement trimestriel (sur 1 trimestre)",
+        "vs déb.": "Évolution depuis le début de la période (base 100)",
+      };
+
       const chronoStates = new Map();
       const chronoGhostRegistry = new Map();
       const chronoFooterConfigs = new Map();
+      const chronoLiveStripViews = new WeakMap();
+      const chronoObservedStrips = new WeakSet();
+      const chronoObservedRails = new WeakSet();
+      let chronoMeasureCtx = null;
+      let chronoGlobalEscapeBound = false;
+
+      function chronoMeasureTextPx(text, font) {
+        if (!chronoMeasureCtx) {
+          const canvas = document.createElement("canvas");
+          chronoMeasureCtx = canvas.getContext("2d");
+        }
+        if (!chronoMeasureCtx) return String(text || "").length * 7.5;
+        chronoMeasureCtx.font = font;
+        return chronoMeasureCtx.measureText(String(text || "")).width;
+      }
 
       function chronoGetState(svgId) {
         let st = chronoStates.get(svgId);
         if (!st) {
-          st = { preset: "all", base100: false, signature: "" };
+          st = { preset: "all", base100: false, pinnedIdx: null, hoverIdx: null, signature: "" };
           chronoStates.set(svgId, st);
         }
         return st;
@@ -533,6 +579,8 @@
         const st = chronoGetState(svgId);
         if (st.signature !== signature) {
           st.signature = signature;
+          st.pinnedIdx = null;
+          st.hoverIdx = null;
         }
         return st;
       }
@@ -550,16 +598,51 @@
         return points;
       }
 
-      function chronoTone(value, polarity = "standard") {
-        if (!Number.isFinite(value) || Math.abs(value) < 0.005 || polarity === "neutral") return "neutral";
+      function chronoFormatPeriodShort(iso, periodType = "quarter") {
+        if (!iso) return "—";
+        const [y, m] = iso.split("-").map(Number);
+        if (periodType === "quarter") return `T${Math.ceil((m || 1) / 3)} ${y}`;
+        return `${CHRONO_MONTHS_SHORT[(m || 1) - 1]} ${y}`;
+      }
+
+      function chronoHorizonLabel(hz) {
+        if (hz === "GA") return "Gliss. annuel";
+        if (hz === "GM") return "Gliss. mensuel";
+        if (hz === "GT") return "Gliss. trimestriel";
+        return hz || "";
+      }
+
+      function chronoTone(value, polarity = "standard", unit = "%") {
+        const threshold = unit === "pt" ? 0.005 : 0.05;
+        if (!Number.isFinite(value) || Math.abs(value) < threshold || polarity === "neutral") return "neutral";
         if (polarity === "inverse") return value > 0 ? "bad" : "good";
         return value > 0 ? "good" : "bad";
+      }
+
+      function chronoTrendTone(value, polarity = "standard", unit = "%") {
+        const threshold = unit === "pt" ? 0.005 : 0.05;
+        if (!Number.isFinite(value) || Math.abs(value) < threshold || polarity === "neutral") return "stable";
+        if (polarity === "inverse") return value > 0 ? "unfavorable" : "favorable";
+        return value > 0 ? "favorable" : "unfavorable";
       }
 
       function chronoSigned(value, unit = "%", decimals = 1) {
         if (!Number.isFinite(value)) return "—";
         const sign = value > 0 ? "+" : value < 0 ? "−" : "";
         return `${sign}${frNumber(Math.abs(value), decimals)} ${unit}`;
+      }
+
+      function chronoCalcPct(cur, prev) {
+        if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return null;
+        return Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
+      }
+
+      function chronoFormatDeltaText(val, { unit = "%", decimals = 1, horizon = "GA" } = {}) {
+        if (!Number.isFinite(val)) return `• — ${horizon}`;
+        const threshold = unit === "pt" ? 0.005 : 0.05;
+        const isFlat = Math.abs(val) < threshold;
+        const arrow = isFlat ? "•" : (val > 0 ? "▲" : "▼");
+        return `${arrow} ${chronoSigned(val, unit, decimals)} ${horizon}`;
       }
 
       function chronoFormatCompactCount(value) {
@@ -590,7 +673,7 @@
         if (/^(ensemble|tous\s+secteurs|population\s+enti)/i.test(text)) {
           return { code: "", name: text };
         }
-        for (const sep of [" · ", " — "]) {
+        for (const sep of [" · ", " — ", " - "]) {
           const idx = text.indexOf(sep);
           if (idx > 0 && idx <= 12) {
             return { code: text.slice(0, idx).trim(), name: text.slice(idx + sep.length).trim() };
@@ -599,6 +682,94 @@
         const match = text.match(/^([A-Z0-9]{1,4}(?:-[A-Z0-9]{1,4})*[a-z]?)\s+(.+)$/);
         if (match) return { code: match[1], name: match[2].trim() };
         return { code: "", name: text };
+      }
+
+      function chronoNiceTicks(minV, maxV, count = 5) {
+        if (!Number.isFinite(minV) || !Number.isFinite(maxV) || maxV <= minV) return [0, 1];
+        const range = maxV - minV;
+        const rough = range / Math.max(1, count - 1);
+        const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
+        const norm = rough / pow10;
+        const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+        const step = mult * pow10;
+        const niceMin = Math.floor(minV / step) * step;
+        const niceMax = Math.ceil(maxV / step) * step;
+        const ticks = [];
+        for (let v = niceMin; v <= niceMax + step * 0.001; v += step) {
+          ticks.push(Math.round(v * 1e6) / 1e6);
+        }
+        return ticks;
+      }
+
+      function chronoMergeTickBlends(fromTicks, toTicks, progress) {
+        const map = new Map();
+        (fromTicks || []).forEach((v) => {
+          const key = Math.round(v * 1e6);
+          map.set(key, { val: v, inFrom: true, inTo: false });
+        });
+        (toTicks || []).forEach((v) => {
+          const key = Math.round(v * 1e6);
+          const prev = map.get(key);
+          if (prev) prev.inTo = true;
+          else map.set(key, { val: v, inFrom: false, inTo: true });
+        });
+        const out = [];
+        map.forEach(({ val, inFrom, inTo }) => {
+          const alpha = inFrom && inTo ? 1 : (inTo ? progress : 1 - progress);
+          if (alpha > 0.01) out.push({ val, alpha, isTarget: inTo });
+        });
+        return out.sort((a, b) => a.val - b.val);
+      }
+
+      function chronoMonotonePath(pts) {
+        const valid = (pts || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+        const n = valid.length;
+        if (n === 0) return "";
+        if (n === 1) return `M${valid[0].x.toFixed(2)},${valid[0].y.toFixed(2)}`;
+        if (n === 2) return `M${valid[0].x.toFixed(2)},${valid[0].y.toFixed(2)}L${valid[1].x.toFixed(2)},${valid[1].y.toFixed(2)}`;
+        const h = new Array(n - 1);
+        const s = new Array(n - 1);
+        for (let i = 0; i < n - 1; i += 1) {
+          h[i] = valid[i + 1].x - valid[i].x;
+          s[i] = h[i] !== 0 ? (valid[i + 1].y - valid[i].y) / h[i] : 0;
+        }
+        const t = new Array(n).fill(0);
+        for (let i = 1; i < n - 1; i += 1) {
+          if (s[i - 1] * s[i] > 0) {
+            const w1 = 2 * h[i] + h[i - 1];
+            const w2 = h[i] + 2 * h[i - 1];
+            t[i] = (w1 + w2) / (w1 / s[i - 1] + w2 / s[i]);
+          }
+        }
+        t[0] = ((2 * h[0] + h[1]) * s[0] - h[0] * s[1]) / (h[0] + h[1] || 1);
+        if (t[0] * s[0] <= 0) t[0] = 0;
+        else if (Math.abs(t[0]) > 3 * Math.abs(s[0])) t[0] = 3 * s[0];
+        const k = n - 2;
+        t[n - 1] = ((2 * h[k] + h[k - 1]) * s[k] - h[k] * s[k - 1]) / (h[k] + h[k - 1] || 1);
+        if (t[n - 1] * s[k] <= 0) t[n - 1] = 0;
+        else if (Math.abs(t[n - 1]) > 3 * Math.abs(s[k])) t[n - 1] = 3 * s[k];
+        let d = `M${valid[0].x.toFixed(2)},${valid[0].y.toFixed(2)}`;
+        for (let i = 0; i < n - 1; i += 1) {
+          const dx = h[i] / 3;
+          d += `C${(valid[i].x + dx).toFixed(2)},${(valid[i].y + t[i] * dx).toFixed(2)},${(valid[i + 1].x - dx).toFixed(2)},${(valid[i + 1].y - t[i + 1] * dx).toFixed(2)},${valid[i + 1].x.toFixed(2)},${valid[i + 1].y.toFixed(2)}`;
+        }
+        return d;
+      }
+
+      function chronoFitRailStats(panel) {
+        if (!panel) return;
+        panel.querySelectorAll(".employment-dashboard-stats").forEach((row) => {
+          row.classList.remove("is-compact-hz");
+          if (row.scrollWidth > row.clientWidth + 1) {
+            row.classList.add("is-compact-hz");
+          }
+        });
+      }
+
+      function chronoObserveRail(panel) {
+        if (!panel || chronoObservedRails.has(panel)) return;
+        chronoObservedRails.add(panel);
+        new ResizeObserver(() => chronoFitRailStats(panel)).observe(panel);
       }
 
       function chronoEnsureRailBadge(panelEl) {
@@ -618,6 +789,7 @@
         } else if (!context && badge.parentNode !== panelEl) {
           panelEl.prepend(badge);
         }
+        chronoObserveRail(panelEl);
       }
 
       function chronoSetScrubPeriod(periodEl, dateText, isScrubbing) {
@@ -628,32 +800,8 @@
 
       function chronoEnsureKicker(introEl, scopeText) {
         if (!introEl) return;
-        const headRow = introEl.querySelector(".chrono-head-row");
-        const titleEl = (headRow || introEl).querySelector(".viz-title, .employment-title");
-        if (!titleEl) return;
-        let group = headRow?.querySelector(".chrono-title-group");
-        if (headRow && !group) {
-          group = textElement("div", "", "chrono-title-group");
-          headRow.insertBefore(group, titleEl);
-          group.append(titleEl);
-        }
-        const host = group || introEl;
-        let kicker = host.querySelector(".chrono-kicker");
-        if (!scopeText) {
-          if (kicker) kicker.hidden = true;
-          return;
-        }
-        if (!kicker) {
-          kicker = textElement("div", "", "chrono-kicker");
-          const dot = textElement("span", "", "chrono-kicker-dot");
-          dot.setAttribute("aria-hidden", "true");
-          const txt = textElement("span", "", "chrono-kicker-text");
-          kicker.append(dot, txt);
-          host.prepend(kicker);
-        }
-        kicker.hidden = false;
-        const txtNode = kicker.querySelector(".chrono-kicker-text");
-        if (txtNode) txtNode.textContent = scopeText;
+        const kicker = introEl.querySelector(".chrono-kicker");
+        if (kicker) kicker.hidden = true;
       }
 
       function chronoMountToolbar(introEl, svgId, { allowBase100 = false, onStateChange } = {}) {
@@ -702,12 +850,16 @@
             const presetBtn = event.target.closest("[data-preset]");
             if (presetBtn) {
               st.preset = presetBtn.dataset.preset;
+              st.pinnedIdx = null;
+              st.hoverIdx = null;
               toolbar._onStateChange?.();
               return;
             }
             const b100 = event.target.closest('[data-role="base100"]');
             if (b100) {
               st.base100 = !st.base100;
+              st.pinnedIdx = null;
+              st.hoverIdx = null;
               toolbar._onStateChange?.();
             }
           });
@@ -724,6 +876,329 @@
           b100Btn.setAttribute("aria-pressed", String(Boolean(st.base100)));
         }
         return toolbar;
+      }
+
+      function chronoFillSwatch(svgNode, kind, compact = false) {
+        if (!svgNode) return;
+        svgNode.replaceChildren();
+        if (kind === "solid-blue") {
+          svgNode.append(svgElement("line", compact
+            ? { x1: 1, y1: 5, x2: 15, y2: 5, stroke: "#004B9B", "stroke-width": 2.4, "stroke-linecap": "round" }
+            : { x1: 2, y1: 6, x2: 22, y2: 6, stroke: "#004B9B", "stroke-width": 2.6, "stroke-linecap": "round" }));
+        } else if (kind === "dashed-green") {
+          svgNode.append(svgElement("line", compact
+            ? { x1: 1, y1: 5, x2: 15, y2: 5, stroke: "#006655", "stroke-width": 2.2, "stroke-dasharray": "3.5 2.5", "stroke-linecap": "round" }
+            : { x1: 2, y1: 6, x2: 22, y2: 6, stroke: "#006655", "stroke-width": 2.4, "stroke-dasharray": "5 4", "stroke-linecap": "round" }));
+        } else if (kind === "dashed-muted") {
+          svgNode.append(svgElement("line", compact
+            ? { x1: 1, y1: 5, x2: 15, y2: 5, stroke: "#475569", "stroke-width": 2.1, "stroke-dasharray": "3.5 2.5", "stroke-linecap": "round" }
+            : { x1: 2, y1: 6, x2: 22, y2: 6, stroke: "#475569", "stroke-width": 2.2, "stroke-dasharray": "5 4", "stroke-linecap": "round" }));
+        } else if (kind === "combo-bars") {
+          if (compact) {
+            svgNode.append(
+              svgElement("rect", { x: 1, y: 2, width: 3.5, height: 5, rx: 0.8, fill: "#0EA5A8" }),
+              svgElement("rect", { x: 6, y: 1, width: 3.5, height: 6, rx: 0.8, fill: "#0EA5A8" }),
+              svgElement("rect", { x: 11, y: 6, width: 3.5, height: 3, rx: 0.8, fill: "#E11D48" }),
+            );
+          } else {
+            svgNode.append(
+              svgElement("line", { x1: 2, y1: 7, x2: 22, y2: 7, stroke: "#94A3B8", "stroke-width": 1 }),
+              svgElement("rect", { x: 3, y: 2, width: 4, height: 5, rx: 1, fill: "#0EA5A8" }),
+              svgElement("rect", { x: 9, y: 1, width: 4, height: 6, rx: 1, fill: "#0EA5A8" }),
+              svgElement("rect", { x: 15, y: 7, width: 4, height: 4, rx: 1, fill: "#E11D48" }),
+            );
+          }
+        }
+      }
+
+      function chronoUpdateTrendBadge(el, val, { unit = "%", decimals = 1, polarity = "standard", horizon = "GA" } = {}) {
+        if (!el) return;
+        const hTitle = CHRONO_HORIZON_META[horizon] || horizon;
+        const arrowEl = textElement("span", "", "chrono-var-arrow");
+        arrowEl.setAttribute("aria-hidden", "true");
+        const numEl = textElement("span", "", "chrono-var-num");
+        const hzEl = textElement("abbr", horizon, "chrono-var-horizon");
+        hzEl.title = hTitle;
+
+        if (!Number.isFinite(val)) {
+          el.dataset.trend = "stable";
+          el.dataset.dir = "flat";
+          numEl.textContent = "—";
+          el.replaceChildren(arrowEl, numEl, document.createTextNode(" "), hzEl);
+          return;
+        }
+        const threshold = unit === "pt" ? 0.005 : 0.05;
+        const isFlat = Math.abs(val) < threshold;
+        el.dataset.trend = isFlat ? "stable" : chronoTrendTone(val, polarity, unit);
+        el.dataset.dir = isFlat ? "flat" : (val > 0 ? "up" : "down");
+        numEl.textContent = chronoSigned(val, unit, decimals);
+        el.replaceChildren(arrowEl, numEl, document.createTextNode(" "), hzEl);
+      }
+
+      function chronoFitLiveStrip(strip) {
+        const view = chronoLiveStripViews.get(strip);
+        if (!view || !view.meta) return;
+        const { n1, n2, meta } = view;
+        const hasV2 = Boolean(meta.hasV2);
+        const needsFit = () =>
+          strip.scrollWidth > strip.clientWidth + 1 ||
+          n1.scrollWidth > n1.clientWidth + 1 ||
+          (hasV2 && n2.scrollWidth > n2.clientWidth + 1);
+
+        strip.classList.remove("is-compact", "is-wrapped");
+        n1.textContent = meta.full1 || "";
+        n1.title = meta.full1 || "";
+        n2.textContent = meta.full2 || "";
+        n2.title = meta.full2 || "";
+
+        if (needsFit()) {
+          strip.classList.add("is-compact");
+          n1.textContent = meta.short1 || meta.full1 || "";
+          n2.textContent = meta.short2 || meta.full2 || "";
+        }
+        if (needsFit()) {
+          strip.classList.add("is-wrapped");
+        }
+      }
+
+      function chronoMeasureLiveStripSlots(strip, samples) {
+        if (!strip) return;
+        const fDate = '800 13px "Plus Jakarta Sans", "Inter", system-ui, sans-serif';
+        const fVal = '800 13.5px "Plus Jakarta Sans", "Inter", system-ui, sans-serif';
+        const fDelta = '800 13px "Inter", system-ui, sans-serif';
+        let maxDateW = 72;
+        let maxVal1W = 42;
+        let maxVal2W = 42;
+        let maxDelta1W = 54;
+        let maxDelta2W = 54;
+        (samples || []).forEach((s) => {
+          if (s.dateText) maxDateW = Math.max(maxDateW, chronoMeasureTextPx(s.dateText, fDate));
+          if (s.val1) maxVal1W = Math.max(maxVal1W, chronoMeasureTextPx(s.val1, fVal));
+          if (s.val2) maxVal2W = Math.max(maxVal2W, chronoMeasureTextPx(s.val2, fVal));
+          if (s.delta1) maxDelta1W = Math.max(maxDelta1W, chronoMeasureTextPx(s.delta1, fDelta));
+          if (s.delta2) maxDelta2W = Math.max(maxDelta2W, chronoMeasureTextPx(s.delta2, fDelta));
+        });
+        strip.style.setProperty("--slot-date", `${Math.ceil(maxDateW) + 4}px`);
+        strip.style.setProperty("--slot-val1", `${Math.ceil(maxVal1W) + 4}px`);
+        strip.style.setProperty("--slot-val2", `${Math.ceil(maxVal2W) + 4}px`);
+        strip.style.setProperty("--slot-delta1", `${Math.ceil(maxDelta1W) + 6}px`);
+        strip.style.setProperty("--slot-delta2", `${Math.ceil(maxDelta2W) + 6}px`);
+      }
+
+      function chronoMountLiveStrip(mainPanel, chartShell, meta) {
+        if (!mainPanel || !chartShell) return null;
+        mainPanel.classList.add("has-chrono-live-strip");
+        let strip = mainPanel.querySelector(".chrono-live-strip");
+        let liveRegion = mainPanel.querySelector(".chrono-sr-live");
+        if (!strip) {
+          strip = textElement("div", "", "chrono-live-strip is-rest-latest");
+          const dateCell = textElement("div", "", "chrono-strip-date-cell");
+          const dateEl = textElement("time", "", "chrono-strip-date is-rest-muted");
+          dateCell.append(dateEl);
+
+          const makeCell = (extraClass = "") => {
+            const cell = textElement("div", "", `chrono-strip-cell${extraClass ? ` ${extraClass}` : ""}`);
+            const line1 = textElement("div", "", "chrono-strip-line1");
+            const sw = svgElement("svg", { class: "chrono-marker-svg", viewBox: "0 0 24 12", "aria-hidden": "true" });
+            const lbl = textElement("span", "", "chrono-strip-lbl");
+            line1.append(sw, lbl);
+
+            const line2 = textElement("div", "", "chrono-strip-line2");
+            const val = textElement("strong", "", "chrono-strip-val");
+            const slot = textElement("span", "", "chrono-strip-delta-slot");
+            const delta = textElement("span", "", "chrono-var-trend");
+            slot.append(delta);
+            line2.append(val, slot);
+            cell.append(line1, line2);
+            return { cell, sw, lbl, val, delta };
+          };
+
+          const c1 = makeCell();
+          const c2 = makeCell("is-sec");
+          strip.append(dateCell, c1.cell, c2.cell);
+          mainPanel.insertBefore(strip, chartShell);
+
+          liveRegion = textElement("div", "", "chrono-sr-live sr-only");
+          liveRegion.setAttribute("role", "status");
+          liveRegion.setAttribute("aria-live", "polite");
+          liveRegion.setAttribute("aria-atomic", "true");
+          mainPanel.insertBefore(liveRegion, chartShell);
+
+          chronoLiveStripViews.set(strip, {
+            dateEl,
+            cell1: c1.cell, sw1: c1.sw, n1: c1.lbl, val1: c1.val, delta1: c1.delta,
+            cell2: c2.cell, sw2: c2.sw, n2: c2.lbl, val2: c2.val, delta2: c2.delta,
+            liveRegion,
+            meta: null,
+          });
+
+          if (!chronoObservedStrips.has(strip)) {
+            chronoObservedStrips.add(strip);
+            new ResizeObserver(() => chronoFitLiveStrip(strip)).observe(strip);
+            onFontsReady(() => {
+              const v = chronoLiveStripViews.get(strip);
+              if (v?.samples) chronoMeasureLiveStripSlots(strip, v.samples);
+              chronoFitLiveStrip(strip);
+            });
+          }
+        }
+
+        const view = chronoLiveStripViews.get(strip);
+        view.meta = meta;
+        view.samples = meta.samples || null;
+        chronoFillSwatch(view.sw1, meta.swatch1 || "solid-blue");
+        chronoFillSwatch(view.sw2, meta.swatch2 || "dashed-green");
+        view.cell2.hidden = !meta.hasV2;
+        if (meta.samples) chronoMeasureLiveStripSlots(strip, meta.samples);
+        chronoFitLiveStrip(strip);
+        return strip;
+      }
+
+      function chronoPopulateLiveStrip(strip, data, isScrubbing) {
+        const view = chronoLiveStripViews.get(strip);
+        if (!view || !data) return;
+        view.dateEl.textContent = data.dateText || "—";
+        if (data.isoDate) view.dateEl.setAttribute("datetime", data.isoDate);
+        else view.dateEl.removeAttribute("datetime");
+        view.dateEl.classList.toggle("is-rest-muted", !isScrubbing);
+        strip.classList.toggle("is-scrubbing", Boolean(isScrubbing));
+
+        view.val1.textContent = data.val1 ?? "—";
+        chronoUpdateTrendBadge(view.delta1, data.d1Val, {
+          unit: data.d1Unit || "%",
+          decimals: data.d1Dec ?? 1,
+          polarity: data.polarity || "standard",
+          horizon: data.d1Hz || "GA",
+        });
+
+        view.cell2.hidden = !data.hasV2;
+        if (data.hasV2) {
+          view.val2.textContent = data.val2 ?? "—";
+          chronoUpdateTrendBadge(view.delta2, data.d2Val, {
+            unit: data.d2Unit || "%",
+            decimals: data.d2Dec ?? 1,
+            polarity: data.polarity || "standard",
+            horizon: data.d2Hz || "GA",
+          });
+        }
+        if (isScrubbing && view.liveRegion && data.liveText) {
+          view.liveRegion.textContent = data.liveText;
+        }
+      }
+
+      function chronoMountGhostChip(chartShell) {
+        if (!chartShell) return null;
+        let chip = chartShell.querySelector(".chrono-ghost-chip");
+        if (!chip) {
+          chip = textElement("span", "", "chrono-ghost-chip");
+          chip.setAttribute("aria-hidden", "true");
+          chartShell.prepend(chip);
+        }
+        return chip;
+      }
+
+      function chronoSetFloatingGhostChip(chartShell, row) {
+        const chip = chronoMountGhostChip(chartShell);
+        if (!chip) return;
+        if (!row) {
+          chip.classList.remove("is-visible");
+          chip.setAttribute("aria-hidden", "true");
+          return;
+        }
+        const parts = chronoSplitSectorLabel(row.label || row.name);
+        const code = row.code || parts.code;
+        const name = parts.name || row.label || row.name;
+        chip.textContent = `Aperçu : ${code ? `${code} · ` : ""}${name}`;
+        chip.setAttribute("aria-hidden", "false");
+        chip.classList.add("is-visible");
+      }
+
+      function chronoCreateScaleAnimator(view) {
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        const controller = {
+          animRafId: null,
+          clearTimer: null,
+          cancel() {
+            if (this.clearTimer) {
+              clearTimeout(this.clearTimer);
+              this.clearTimer = null;
+            }
+            if (this.animRafId) {
+              cancelAnimationFrame(this.animRafId);
+              this.animRafId = null;
+            }
+          },
+          animateTo(targetScale, ghostTarget, durationMs) {
+            if (this.animRafId) {
+              cancelAnimationFrame(this.animRafId);
+              this.animRafId = null;
+            }
+            const dur = reduced ? 0 : Math.max(0, durationMs || 0);
+            const startL = [...view.curLeftDomain];
+            const startR = [...view.curRightDomain];
+            const targetL = [...targetScale.leftDomain];
+            const targetR = [...targetScale.rightDomain];
+            const fromLTicks = view.curLeftTicks || view.baseLeftTicks;
+            const fromRTicks = view.curRightTicks || view.baseRightTicks;
+            const startGhostAlpha = view.ghostOpacity || 0;
+            const endGhostAlpha = ghostTarget ? 0.92 : 0;
+            const ghostDisplay = ghostTarget || view.activeGhost;
+
+            const finish = () => {
+              view.curLeftDomain = targetL;
+              view.curRightDomain = targetR;
+              view.curLeftTicks = targetScale.leftTicks;
+              view.curRightTicks = targetScale.rightTicks;
+              view.ghostOpacity = endGhostAlpha;
+              this.animRafId = null;
+              view.renderAxisAndGrid(
+                targetL, targetR,
+                { fromTicks: targetScale.leftTicks, toTicks: targetScale.leftTicks, progress: 1 },
+                { fromTicks: targetScale.rightTicks, toTicks: targetScale.rightTicks, progress: 1 },
+              );
+              view.updateSeriesGeometry(ghostTarget ? { ...ghostTarget, opacity: endGhostAlpha } : null);
+              if (!ghostTarget) view.activeGhost = null;
+            };
+
+            if (dur === 0) {
+              finish();
+              return;
+            }
+            const lerp = (a, b, t) => a + (b - a) * t;
+            const t0 = performance.now();
+            const step = (now) => {
+              if (!view.isAlive()) return;
+              const rawT = Math.min(1, (now - t0) / dur);
+              const ease = 1 - Math.pow(1 - rawT, 3);
+              const curL = [lerp(startL[0], targetL[0], ease), lerp(startL[1], targetL[1], ease)];
+              const curR = [lerp(startR[0], targetR[0], ease), lerp(startR[1], targetR[1], ease)];
+              const gAlpha = lerp(startGhostAlpha, endGhostAlpha, ease);
+              view.curLeftDomain = curL;
+              view.curRightDomain = curR;
+              view.ghostOpacity = gAlpha;
+              view.renderAxisAndGrid(
+                curL, curR,
+                { fromTicks: fromLTicks, toTicks: targetScale.leftTicks, progress: ease },
+                { fromTicks: fromRTicks, toTicks: targetScale.rightTicks, progress: ease },
+              );
+              view.updateSeriesGeometry(ghostDisplay && gAlpha > 0.01 ? { ...ghostDisplay, opacity: gAlpha } : null);
+              if (rawT < 1) {
+                this.animRafId = requestAnimationFrame(step);
+              } else {
+                finish();
+              }
+            };
+            this.animRafId = requestAnimationFrame(step);
+          },
+          scheduleClear(resetFn) {
+            if (this.clearTimer) clearTimeout(this.clearTimer);
+            this.clearTimer = setTimeout(() => {
+              this.clearTimer = null;
+              resetFn();
+            }, 45);
+          },
+        };
+        return controller;
       }
 
       function chronoEnsureCursorPill(chartShell) {
@@ -860,24 +1335,132 @@
         });
       }
 
+      function chronoEscapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      async function chronoWriteClipboard(text, html = null) {
+        if (html && navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                "text/plain": new Blob([text], { type: "text/plain" }),
+                "text/html": new Blob([html], { type: "text/html" }),
+              }),
+            ]);
+            return true;
+          } catch (_) {}
+        }
+        if (navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_) {}
+        }
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.append(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (_) {}
+        ta.remove();
+        return ok;
+      }
+
+      function chronoCloseValuesDrawer(drawer, { restoreFocus = false } = {}) {
+        if (!drawer || drawer.hidden) return;
+        const svgId = drawer.dataset.chronoFor;
+        const mainPanel = drawer.closest(".employment-main");
+        const toggleBtn = mainPanel?.querySelector(`.chrono-footer-bar[data-chrono-for="${svgId}"] .chrono-action-btn[aria-expanded]`);
+        drawer.hidden = true;
+        toggleBtn?.setAttribute("aria-expanded", "false");
+        if (restoreFocus) toggleBtn?.focus({ preventScroll: true });
+      }
+
+      function chronoSyncValuesActiveRow(mainPanel, svgId, activeIdx) {
+        if (!mainPanel) return;
+        const drawer = mainPanel.querySelector(`.chrono-values-drawer[data-chrono-for="${svgId}"]`);
+        if (!drawer || drawer.hidden) return;
+        drawer.querySelectorAll("tbody tr[data-idx]").forEach((tr) => {
+          tr.classList.toggle("is-active", Number(tr.dataset.idx) === activeIdx);
+        });
+      }
+
       function chronoBuildValuesDrawer(drawer, cfg) {
         drawer.replaceChildren();
-        const { rows = [], columns = [], formatPeriod } = cfg;
+        const { svgId, rows = [], columns = [], formatPeriod, polarity = "standard", activeIdx = null, onSelectIndex } = cfg;
+        const rev = rows.map((pt, idx) => ({ pt, idx })).reverse();
+        const resolvedActive = activeIdx != null ? Math.min(rows.length - 1, Math.max(0, activeIdx)) : rows.length - 1;
+
         const head = textElement("div", "", "chrono-values-drawer-head");
-        head.append(textElement("span", `${rows.length} périodes affichées · ordre chronologique inversé`));
-        const copyBtn = textElement("button", "Copier CSV", "chrono-csv-copy-btn");
-        copyBtn.type = "button";
-        copyBtn.addEventListener("click", () => {
-          const header = ["Période", ...columns.map((c) => c.label)].join(";");
-          const body = [...rows].reverse().map((pt) => [
-            formatPeriod(pt.date),
-            ...columns.map((c) => (Number.isFinite(pt[c.key]) ? String(pt[c.key]).replace(".", ",") : "")),
-          ].join(";"));
-          navigator.clipboard?.writeText([header, ...body].join("\n"));
-          copyBtn.textContent = "Copié ✓";
-          setTimeout(() => { copyBtn.textContent = "Copier CSV"; }, 1400);
+        const headInfo = textElement("div", "", "chrono-values-head-info");
+        headInfo.append(textElement("span", "Valeurs du graphique", "chrono-values-title"));
+
+        const tools = textElement("div", "", "chrono-values-tools");
+        const excelBtn = textElement("button", "", "chrono-excel-copy-btn");
+        excelBtn.type = "button";
+        excelBtn.title = "Copier un tableau prêt à coller dans Microsoft Excel";
+        const excelIcon = svgElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+        excelIcon.append(
+          svgElement("rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 }),
+          svgElement("path", { d: "M3 9h18M3 15h18M9 3v18" }),
+        );
+        const excelLabel = textElement("span", "Copier pour Excel");
+        excelBtn.append(excelIcon, excelLabel);
+
+        const csvBtn = textElement("button", "", "chrono-csv-copy-btn");
+        csvBtn.type = "button";
+        csvBtn.title = "Copier au format CSV (séparateur point-virgule)";
+        const csvIcon = svgElement("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+        csvIcon.append(
+          svgElement("rect", { x: 9, y: 9, width: 13, height: 13, rx: 2 }),
+          svgElement("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" }),
+        );
+        const csvLabel = textElement("span", "Copier CSV");
+        csvBtn.append(csvIcon, csvLabel);
+
+        const closeBtn = textElement("button", "×", "chrono-values-close-btn");
+        closeBtn.type = "button";
+        closeBtn.setAttribute("aria-label", "Fermer le tableau des valeurs");
+        closeBtn.title = "Fermer (Échap)";
+        closeBtn.addEventListener("click", () => chronoCloseValuesDrawer(drawer, { restoreFocus: true }));
+
+        const rawNum = (v) => (Number.isFinite(v) ? String(v).replace(".", ",") : "");
+        const headers = ["Période", ...columns.map((c) => c.csvLabel || c.label)];
+
+        excelBtn.addEventListener("click", async () => {
+          const tsvRows = [
+            headers.join("\t"),
+            ...rev.map(({ pt }) => [formatPeriod(pt.date), ...columns.map((c) => rawNum(pt[c.key]))].join("\t")),
+          ];
+          const htmlTable =
+            `<table><thead><tr>${headers.map((h) => `<th>${chronoEscapeHtml(h)}</th>`).join("")}</tr></thead>` +
+            `<tbody>${rev.map(({ pt }) => `<tr><td>${chronoEscapeHtml(formatPeriod(pt.date))}</td>${columns.map((c) => `<td>${chronoEscapeHtml(rawNum(pt[c.key]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+          await chronoWriteClipboard(tsvRows.join("\r\n"), htmlTable);
+          excelLabel.textContent = "Copié pour Excel ✓";
+          clearTimeout(excelBtn._resetTimer);
+          excelBtn._resetTimer = setTimeout(() => { excelLabel.textContent = "Copier pour Excel"; }, 1600);
         });
-        head.append(copyBtn);
+
+        csvBtn.addEventListener("click", async () => {
+          const csvRows = [
+            headers.join(";"),
+            ...rev.map(({ pt }) => [formatPeriod(pt.date), ...columns.map((c) => rawNum(pt[c.key]))].join(";")),
+          ];
+          await chronoWriteClipboard(csvRows.join("\n"));
+          csvLabel.textContent = "Copié CSV ✓";
+          clearTimeout(csvBtn._resetTimer);
+          csvBtn._resetTimer = setTimeout(() => { csvLabel.textContent = "Copier CSV"; }, 1600);
+        });
+
+        tools.append(excelBtn, csvBtn, closeBtn);
+        head.append(headInfo, tools);
 
         const scroll = textElement("div", "", "chrono-values-scroll");
         const table = document.createElement("table");
@@ -888,19 +1471,67 @@
         pTh.scope = "col";
         hRow.append(pTh);
         columns.forEach((col) => {
-          const th = textElement("th", col.label);
+          const th = document.createElement("th");
           th.scope = "col";
+          const inner = textElement("span", "", "values-th-inner");
+          if (col.swatch) {
+            const swWrap = textElement("span", "", "values-th-swatch");
+            swWrap.setAttribute("aria-hidden", "true");
+            const swSvg = svgElement("svg", { viewBox: "0 0 16 10" });
+            chronoFillSwatch(swSvg, col.swatch, true);
+            swWrap.append(swSvg);
+            inner.append(swWrap);
+          }
+          inner.append(textElement("span", col.label));
+          th.append(inner);
           hRow.append(th);
         });
         thead.append(hRow);
 
         const tbody = document.createElement("tbody");
-        [...rows].reverse().forEach((pt) => {
+        rev.forEach(({ pt, idx }) => {
           const tr = document.createElement("tr");
+          tr.dataset.idx = String(idx);
+          if (idx === resolvedActive) tr.classList.add("is-active");
           tr.append(textElement("td", formatPeriod(pt.date)));
-          columns.forEach((col) => tr.append(textElement("td", col.format(pt[col.key]))));
+          columns.forEach((col) => {
+            const val = pt[col.key];
+            const td = document.createElement("td");
+            if (col.primary) td.classList.add("is-primary-val");
+            if (col.trend) {
+              const span = textElement("span", "", "values-trend");
+              const arrow = textElement("span", "", "values-trend-arrow");
+              arrow.setAttribute("aria-hidden", "true");
+              if (!Number.isFinite(val)) {
+                span.dataset.trend = "stable";
+                span.dataset.dir = "flat";
+                span.append(arrow, textElement("span", "—"));
+              } else {
+                const threshold = col.unit === "pt" ? 0.005 : 0.05;
+                const isFlat = Math.abs(val) < threshold;
+                span.dataset.trend = isFlat ? "stable" : chronoTrendTone(val, col.polarity || polarity, col.unit || "%");
+                span.dataset.dir = isFlat ? "flat" : (val > 0 ? "up" : "down");
+                span.append(arrow, textElement("span", col.format(val)));
+              }
+              td.append(span);
+            } else {
+              td.textContent = col.format(val);
+            }
+            tr.append(td);
+          });
           tbody.append(tr);
         });
+
+        tbody.addEventListener("click", (ev) => {
+          const tr = ev.target.closest("tr[data-idx]");
+          if (!tr) return;
+          const idx = Number(tr.dataset.idx);
+          if (!Number.isInteger(idx)) return;
+          const latestCfg = chronoFooterConfigs.get(svgId);
+          latestCfg?.onSelectIndex?.(idx);
+          tbody.querySelectorAll("tr").forEach((r) => r.classList.toggle("is-active", Number(r.dataset.idx) === idx));
+        });
+
         table.append(thead, tbody);
         scroll.append(table);
         drawer.append(head, scroll);
@@ -908,18 +1539,33 @@
 
       function chronoMountFooter(mainPanel, config) {
         if (!mainPanel) return;
-        const { svgId, sourceText, openDataUrl, rows = [], columns = [], formatPeriod } = config;
+        const { svgId, sourceText, openDataUrl } = config;
         chronoFooterConfigs.set(svgId, config);
 
+        if (!chronoGlobalEscapeBound) {
+          chronoGlobalEscapeBound = true;
+          document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            document.querySelectorAll(".chrono-values-drawer:not([hidden])").forEach((openDrawer) => {
+              chronoCloseValuesDrawer(openDrawer, { restoreFocus: true });
+            });
+          });
+        }
+
+        const chartShell = mainPanel.querySelector(".employment-chart-shell");
         let bar = mainPanel.querySelector(`.chrono-footer-bar[data-chrono-for="${svgId}"]`);
-        let drawer = mainPanel.querySelector(`.chrono-values-drawer[data-chrono-for="${svgId}"]`);
+        let drawer = (chartShell || mainPanel).querySelector(`.chrono-values-drawer[data-chrono-for="${svgId}"]`);
         if (!bar) {
           bar = textElement("div", "", "chrono-footer-bar");
           bar.dataset.chronoFor = svgId;
           const noteWrap = textElement("div", "", "chrono-footer-notes");
-          const existingNote = mainPanel.querySelector(":scope > .pcol-data-note:not(.dpae-coverage-note)");
-          if (existingNote) noteWrap.append(existingNote);
-          else noteWrap.append(textElement("p", sourceText || "", "pcol-data-note"));
+          const existingNotes = [...mainPanel.querySelectorAll(":scope > .pcol-data-note")];
+          const isCoverageNote = (n) => /coverage/i.test(n.id || "");
+          const hasSourceNote = existingNotes.some((n) => !isCoverageNote(n));
+          if (!hasSourceNote) {
+            noteWrap.append(textElement("p", sourceText || "", "pcol-data-note"));
+          }
+          existingNotes.forEach((note) => noteWrap.append(note));
 
           const actions = textElement("div", "", "chrono-actions");
           const valuesBtn = textElement("button", "", "chrono-action-btn");
@@ -947,9 +1593,12 @@
 
           drawer = textElement("div", "", "chrono-values-drawer");
           drawer.dataset.chronoFor = svgId;
+          drawer.setAttribute("role", "region");
+          drawer.setAttribute("aria-label", "Valeurs du graphique");
           drawer.hidden = true;
 
-          mainPanel.append(bar, drawer);
+          (chartShell || mainPanel).append(drawer);
+          mainPanel.append(bar);
 
           valuesBtn.addEventListener("click", () => {
             const nextOpen = drawer.hidden;
@@ -964,10 +1613,10 @@
 
         const openLink = bar.querySelector(".chrono-action-btn--opendata");
         if (openLink && openDataUrl) openLink.href = openDataUrl;
-        const noteNode = bar.querySelector(".chrono-footer-notes .pcol-data-note");
-        if (noteNode && sourceText && !noteNode.id) noteNode.textContent = sourceText;
+        const noteNode = [...bar.querySelectorAll(".chrono-footer-notes .pcol-data-note")].find((n) => !/coverage/i.test(n.id || ""));
+        if (noteNode && sourceText) noteNode.textContent = sourceText;
         if (drawer && !drawer.hidden) {
-          chronoBuildValuesDrawer(drawer, { rows, columns, formatPeriod });
+          chronoBuildValuesDrawer(drawer, config);
         }
       }
 

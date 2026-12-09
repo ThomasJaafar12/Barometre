@@ -19,17 +19,23 @@
         return {
           key: metricKey,
           label: isHeadcount ? "Effectifs" : "Masse salariale",
+          liveLabel: isHeadcount ? "Effectifs privés" : "Masse salariale",
+          liveShort: isHeadcount ? "Effectifs" : "Masse sal.",
+          tableLabel: isHeadcount ? "Effectifs privés CVS" : "Masse salariale CVS",
+          csvLabel: isHeadcount ? "Effectifs privés CVS" : "Masse salariale CVS (€)",
           heading: isHeadcount
             ? "Effectifs privés hors agricole"
             : "Masse salariale du secteur privé hors agricole",
           levelKey: metricKey,
           yoyKey: isHeadcount ? "effectifs_yoy" : "masse_yoy",
           qoqKey: isHeadcount ? "effectifs_qoq" : "masse_qoq",
-          axisTitle: isHeadcount ? "Niveau (millions)" : "Niveau (milliards d'euros)",
+          subChangeKey: isHeadcount ? "effectifs_qoq" : "masse_qoq",
+          axisTitle: isHeadcount ? "Niveau (salariés)" : "Niveau (Md€)",
           legendLine: isHeadcount ? "Niveau des effectifs" : "Niveau de masse salariale",
-          tooltipLevel: (value) => isHeadcount ? `${frNumber(value / divisor, 2)} M` : `${frNumber(value / divisor, 1)} Md€`,
-          summaryLevel: (value) => isHeadcount ? `${frNumber(value / divisor, 2)} M` : `${frNumber(value / divisor, 1)} Md€`,
-          axisTick: (value) => frNumber(value / divisor, axisDecimals),
+          tooltipLevel: (value) => isHeadcount ? chronoFormatCompactCount(value) : formatCurrency(value),
+          summaryLevel: (value) => isHeadcount ? chronoFormatCompactCount(value) : formatCurrency(value),
+          tableFormat: (value) => isHeadcount ? frNumber(value, 0) : formatCurrency(value),
+          axisTick: (value) => isHeadcount ? chronoFormatAxisCount(value) : frNumber(value / divisor, axisDecimals),
         };
       }
 
@@ -109,13 +115,24 @@
           chronoSetScrubPeriod(periodEl, active ? quarterLabel(active.date) : "—", isHovering);
           if (periodEl && active) periodEl.dateTime = active.date;
           document.getElementById(config.currentLevelId).textContent = metric.summaryLevel(active?.[metric.levelKey]);
-          renderEmploymentTrend(config.currentYoYId, active?.[metric.yoyKey], "standard");
-          renderEmploymentTrend(config.currentQoQId, active?.[metric.qoqKey], "standard");
+          renderEmploymentTrend(config.currentYoYId, active?.[metric.yoyKey], "standard", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend(config.currentQoQId, active?.[metric.qoqKey], "standard", employmentSignedPercent, { horizon: "GT" });
           document.getElementById(config.interpretationId).textContent = employmentInterpretation(active, metric);
           const visiblePts = chronoSlicePoints(points, chronoGetState(config.chartSvgId).preset, "quarter");
           chronoRenderRangeGauge(empPanel, active?.[metric.levelKey], visiblePts, (p) => p[metric.levelKey], metric.summaryLevel, statsWrap);
+          chronoFitRailStats(empPanel);
         };
         updateEmploymentRail(lastPoint, false);
+
+        const isBillions = config.metricKey === "masse_cvs" && (d3.max(points, (p) => p[metric.levelKey]) ?? 0) >= 1e9;
+        const chartMetric = config.metricKey === "masse_cvs"
+          ? {
+              ...metric,
+              axisTitle: isBillions ? "Niveau (Md€)" : "Niveau (M€)",
+              compactAxisTitle: isBillions ? "Niveau (Md€)" : "Niveau (M€)",
+              axisTick: (v) => v >= 1e9 ? `${frNumber(v / 1e9, 1)} Md€` : `${frNumber(v / 1e6, 1)} M€`,
+            }
+          : metric;
 
         drawEmploymentChart({
           ...config,
@@ -125,7 +142,7 @@
           openDataUrl: CHRONO_OPEN_DATA_URLS[config.metricKey === "effectifs_cvs" ? "effectifs" : "masse"],
           sourceText: "Source : Urssaf · Données corrigées des variations saisonnières (CVS).",
           onHoverPoint: updateEmploymentRail,
-        }, points, metric);
+        }, points, chartMetric);
       }
 
       function renderMissingEmploymentBlock(config, metric) {
@@ -163,18 +180,19 @@
           rows: employmentLatestSectorRows(scope, metric).slice(0, 5),
           selectedKey: state[config.seriesStateKey],
           polarity: "standard",
+          toggleDefaultHint: true,
           valueLabel: metric.key === "effectifs_cvs" ? "Effectifs" : "Masse",
           formatValue: (value) => sectorTreemapMetricFormatter(metric.key, value),
           emptyMessage: "Aucune donnée sectorielle sur ce trimestre.",
           onHover: (hoveredRow) => {
             const reg = chronoGhostRegistry.get(config.chartSvgId);
             if (!reg) return;
-            if (!hoveredRow) { reg.setGhost(null); return; }
+            if (!hoveredRow || hoveredRow.key === state[config.seriesStateKey]) { reg.setGhost(null); return; }
             const rawPts = scope.series?.[hoveredRow.key]?.points || [];
             reg.setGhost(hoveredRow, rawPts, metric.levelKey);
           },
           onSelect: (key) => {
-            state[config.seriesStateKey] = key;
+            state[config.seriesStateKey] = key === state[config.seriesStateKey] ? scope.defaultSeriesKey : key;
             renderRegionalEmploymentBlock(config);
             document.getElementById(config.seriesControlId).querySelector(".employment-sector-trigger").focus({ preventScroll: true });
           },

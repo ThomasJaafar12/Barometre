@@ -13,8 +13,14 @@
       const chiffresPayrollMetric = {
         levelKey: "value",
         yoyKey: "yearlyChange",
+        subChangeKey: "monthlyChange",
         label: "Masse salariale brute",
+        liveLabel: "Masse salariale",
+        liveShort: "Masse sal.",
+        tableLabel: "Masse salariale brute",
+        csvLabel: "Masse salariale brute (€)",
         tooltipLevel: formatCurrency,
+        tableFormat: formatCurrency,
       };
       let displayedChiffresScope;
       let chiffresPayrollObserver;
@@ -27,9 +33,9 @@
           onHoverPoint,
         }, points, {
           ...chiffresPayrollMetric,
-          axisTitle: billions ? "Niveau (milliards d’euros)" : "Niveau (millions d’euros)",
+          axisTitle: billions ? "Niveau (Md€)" : "Niveau (M€)",
           compactAxisTitle: billions ? "Niveau (Md€)" : "Niveau (M€)",
-          axisTick: (value) => billions ? frNumber(value / 1e9, 1) : frNumber(value / 1e6, 0),
+          axisTick: (value) => billions ? `${frNumber(value / 1e9, 1)} Md€` : `${frNumber(value / 1e6, 1)} M€`,
         });
       }
 
@@ -61,18 +67,26 @@
           labelHeader: "Région", valueLabel: "Masse", changeLabel: "Part nationale",
           formatLabel: ({ label }) => label, formatValue: formatCurrency,
           formatSecondary: ({ share }) => formatPercent(share, 2),
+          selectionLabel: ({ label }) => `Afficher la région ${label}`,
+          onSelect: (key) => {
+            if (key !== selectedCode) transitionToRegion(key, true);
+          },
           onHover: (hoveredRow) => {
             const reg = chronoGhostRegistry.get(chiffresPayrollChart.chartSvgId);
             if (!reg) return;
-            if (!hoveredRow) { reg.setGhost(null); return; }
+            if (!hoveredRow || hoveredRow.key === selectedCode) { reg.setGhost(null); return; }
             const pts = scopes[hoveredRow.key]?.payrollEarly?.points || [];
             reg.setGhost(hoveredRow, pts, "value");
           },
         });
         const table = document.getElementById("chiffresPayrollRankingTable");
         const activeRow = table.querySelector(".is-active");
-        const bottom = activeRow ? activeRow.getBoundingClientRect().bottom - table.getBoundingClientRect().top + table.scrollTop : 0;
-        table.scrollTop = Math.max(0, Math.ceil(bottom - table.clientHeight));
+        if (activeRow) {
+          requestAnimationFrame(() => {
+            const top = activeRow.offsetTop - table.clientHeight / 2 + activeRow.offsetHeight / 2;
+            table.scrollTop = Math.max(0, top);
+          });
+        }
       }
 
       function renderChiffresPayroll({ points }, scopes, code) {
@@ -94,10 +108,11 @@
             else period.removeAttribute("datetime");
           }
           document.getElementById("chiffresPayrollCurrentLevel").textContent = formatCurrency(active?.value);
-          renderEmploymentTrend("chiffresPayrollCurrentYoY", active?.yearlyChange, "standard");
-          renderEmploymentTrend("chiffresPayrollCurrentMoM", active?.monthlyChange, "standard");
+          renderEmploymentTrend("chiffresPayrollCurrentYoY", active?.yearlyChange, "standard", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend("chiffresPayrollCurrentMoM", active?.monthlyChange, "standard", employmentSignedPercent, { horizon: "GM" });
           const visiblePts = chronoSlicePoints(points, chronoGetState(chiffresPayrollChart.chartSvgId).preset, "month");
           chronoRenderRangeGauge(panel, active?.value, visiblePts, (p) => p.value, formatCurrency, statsWrap);
+          chronoFitRailStats(panel);
         };
         updatePayrollRail(latest, false);
 
@@ -106,7 +121,7 @@
         if (!chiffresPayrollObserver) {
           chiffresPayrollObserver = new ResizeObserver(([{ target }]) => {
             const width = target.clientWidth;
-            const viewBoxWidth = width < 600 ? Math.max(260, width) : 820;
+            const viewBoxWidth = width > 0 && width < 520 ? Math.max(280, Math.round(width)) : 820;
             if (width && displayedChiffresScope && viewBoxWidth !== target.viewBox.baseVal.width) {
               drawChiffresPayroll(displayedChiffresScope.payrollEarly.points, updatePayrollRail, scopeLabel());
             }

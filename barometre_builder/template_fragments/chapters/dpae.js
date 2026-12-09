@@ -56,6 +56,7 @@
         document.getElementById("dpaeCurrentNbLabel").textContent = `Nombre de DPAE · ${mode.label}`;
 
         const kpiBlocks = dpaePanel?.querySelectorAll(".delai-kpi-block") || [];
+        const contractsBlock = document.getElementById("dpaeContractsTable")?.closest(".delai-top-sectors-block");
         const updateDpaeRail = (pt, isHovering) => {
           const active = pt || latest;
           const period = document.getElementById("dpaePeriod");
@@ -65,13 +66,19 @@
           document.getElementById("dpaeCurrentLong").textContent = frNumber(active?.long, 0);
           document.getElementById("dpaeLongShare").textContent = active?.long != null && active.value > 0
             ? `${formatPercent(active.long / active.value * 100)} de l’ensemble des déclarations` : "";
-          renderEmploymentTrend("dpaeCurrentNbYoY", active?.[`${mode.key}_yoy`], "standard");
-          renderEmploymentTrend("dpaeCurrentNbMoM", active?.[`${mode.key}_mom`], "standard");
-          renderEmploymentTrend("dpaeCurrentLongYoY", active?.long_yoy, "standard");
-          renderEmploymentTrend("dpaeCurrentLongMoM", active?.long_mom, "standard");
+          renderEmploymentTrend("dpaeCurrentNbYoY", active?.[`${mode.key}_yoy`], "standard", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend("dpaeCurrentNbMoM", active?.[`${mode.key}_mom`], "standard", employmentSignedPercent, { horizon: "GM" });
+          renderEmploymentTrend("dpaeCurrentLongYoY", active?.long_yoy, "standard", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend("dpaeCurrentLongMoM", active?.long_mom, "standard", employmentSignedPercent, { horizon: "GM" });
           const visiblePts = chronoSlicePoints(points, chronoGetState("dpaeChartSvg").preset, "month");
           chronoRenderRangeGauge(kpiBlocks[0], active?.[mode.key], visiblePts, (p) => p[mode.key], chronoFormatCompactCount);
           chronoRenderRangeGauge(kpiBlocks[1], active?.long, visiblePts, (p) => p.long, chronoFormatCompactCount);
+          chronoRenderDpaeShareBar(contractsBlock, active && active.value > 0 ? [
+            { label: "CDD −30J", pct: (active.cddcourt / active.value) * 100, color: "#004B9B" },
+            { label: "CDD +30J", pct: (active.cddlong / active.value) * 100, color: "#00816D" },
+            { label: "CDI", pct: (active.cdi / active.value) * 100, color: "#64748B" },
+          ] : null);
+          chronoFitRailStats(dpaePanel);
         };
         updateDpaeRail(latest, false);
 
@@ -90,18 +97,11 @@
           onHover: (hoveredRow) => {
             const reg = chronoGhostRegistry.get("dpaeChartSvg");
             if (!reg) return;
-            if (!hoveredRow) { reg.setGhost(null); return; }
+            if (!hoveredRow || hoveredRow.key === mode.id) { reg.setGhost(null); return; }
             reg.setGhost(hoveredRow, points, hoveredRow.valueKey);
           },
-          onSelect: selectDpaeMode,
+          onSelect: (key) => selectDpaeMode(key === mode.id ? "all" : key),
         });
-
-        const contractsBlock = document.getElementById("dpaeContractsTable")?.closest(".delai-top-sectors-block");
-        chronoRenderDpaeShareBar(contractsBlock, latest && latest.value > 0 ? [
-          { label: "CDD −30J", pct: (latest.cddcourt / latest.value) * 100, color: "#004B9B" },
-          { label: "CDD +30J", pct: (latest.cddlong / latest.value) * 100, color: "#00816D" },
-          { label: "CDI", pct: (latest.cdi / latest.value) * 100, color: "#64748B" },
-        ] : null);
 
         const missing = DATA.regions.filter((region) => !data.coveredRegions.includes(region.code)).map((region) => region.name);
         const coverageText = !scope
@@ -114,12 +114,18 @@
           polarity: "standard",
           openDataUrl: CHRONO_OPEN_DATA_URLS.dpae,
           sourceText: "Source : Urssaf · Déclarations préalables à l’embauche mensuelles.",
+          tableCols: [
+            { key: mode.key, label: mode.label, swatch: "solid-blue", primary: true, format: (value) => frNumber(value, 0) },
+            { key: `${mode.key}_yoy`, label: "Évol. 1 an", csvLabel: `${mode.label} GA (%)`, trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+            { key: "long", label: "CDI et CDD +30J", swatch: "dashed-green", format: (value) => frNumber(value, 0) },
+            { key: "long_yoy", label: "Évol. CDI/+30J 1 an", csvLabel: "CDI et CDD +30J GA (%)", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+          ],
           onHoverPoint: updateDpaeRail,
           description: `Évolution mensuelle des déclarations préalables à l’embauche — ${mode.label}`,
           scope: scopeLabel(),
           series: [
-            { key: mode.key, label: mode.label, axisLabel: "Nombre de DPAE", compactAxisLabel: "DPAE", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, compactFormat: dpaeCompactNumber, yoyKey: `${mode.key}_yoy` },
-            { key: "long", label: "CDI et CDD +30J", color: "#00816D", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "long_yoy" },
+            { key: mode.key, label: mode.label, shortLabel: mode.label, axisLabel: "Nombre de DPAE", compactAxisLabel: "DPAE", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, compactFormat: dpaeCompactNumber, yoyKey: `${mode.key}_yoy` },
+            { key: "long", label: "CDI et CDD +30J", shortLabel: "CDI & +30J", color: "#006655", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, yoyKey: "long_yoy" },
           ],
         });
       }

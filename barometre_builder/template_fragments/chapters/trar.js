@@ -349,17 +349,21 @@
         });
       }
 
-      function trarTrend(label, change) {
+      function trarTrend(label, change, hz = "GA") {
         const item = textElement("div", "", "employment-dashboard-stat");
-        const direction = !Number.isFinite(change) ? "unknown" : change > 0 ? "positive" : change < 0 ? "negative" : "neutral";
-        const tone = chronoTone(change, "inverse");
+        const isFlat = !Number.isFinite(change) || Math.abs(change) < 0.005;
+        const direction = !Number.isFinite(change) ? "unknown" : isFlat ? "neutral" : change > 0 ? "positive" : "negative";
+        const tone = chronoTone(change, "inverse", "pt");
         item.dataset.tone = tone;
+        const arrow = textElement("span", isFlat ? "•" : (change > 0 ? "▲" : "▼"), "employment-dashboard-stat-arrow");
+        arrow.setAttribute("aria-hidden", "true");
         const trend = textElement("strong", "", `employment-dashboard-trend is-${direction}`);
         trend.dataset.tone = tone;
-        const svg = svgElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24" });
-        svg.append(svgElement("path", { d: "M5 10l7-7m0 0 7 7M12 3v18" }));
-        trend.append(svg, textElement("span", formatTrarChange(change)));
-        item.append(textElement("span", label, "employment-dashboard-stat-label"), trend);
+        trend.setAttribute("aria-label", formatTrarChange(change));
+        trend.append(textElement("span", formatTrarChange(change)));
+        const hzEl = textElement("abbr", hz, "employment-dashboard-stat-hz");
+        hzEl.title = CHRONO_HORIZON_META[hz] || hz;
+        item.append(arrow, textElement("span", label, "employment-dashboard-stat-label"), trend, hzEl);
         return item;
       }
 
@@ -369,7 +373,7 @@
         level.append(textElement("strong", formatTrarPercent(latest?.value), "delai-level-value"));
         const [year, month] = changes || [];
         const stats = textElement("div", "", "employment-dashboard-stats");
-        stats.append(trarTrend("Gliss. annuel", year), trarTrend("Gliss. mensuel", month));
+        stats.append(trarTrend("Gliss. annuel", year, "GA"), trarTrend("Gliss. mensuel", month, "GM"));
         card.append(textElement("span", horizon.label, "employment-dashboard-level-label"), level, stats);
         chronoRenderRangeGauge(card, latest?.value, allPoints, (p) => p[horizon.key], formatTrarPercent);
         if (latest && comparison) {
@@ -379,6 +383,7 @@
           card.append(chip);
         }
         document.getElementById("trarLatest").replaceChildren(card);
+        chronoFitRailStats(document.querySelector("#module-trar .trar-dashboard-panel"));
       }
 
       function renderTrarLegend(id, title, horizon, reference = null) {
@@ -394,6 +399,7 @@
           containerId: "trarTopSectorsTable",
           rows, selectedKey,
           polarity: "inverse",
+          toggleDefaultHint: true,
           valueLabel: "Taux", changeLabel: "Écart 1 an",
           formatLabel: ({ label }) => label,
           formatValue: formatTrarPercent,
@@ -401,7 +407,7 @@
           emptyMessage: "Aucun taux sectoriel disponible pour cette échéance.",
           onHover,
           onSelect: (key) => {
-            selectSector(key);
+            selectSector(key === selectedKey ? TRAR_DEFAULT_SECTOR : key);
             trarPickerViews.get(document.getElementById("trarSectorPicker")).trigger.focus({ preventScroll: true });
           },
         });
@@ -532,16 +538,22 @@
         renderTrarRanking(options, ranking, sector.key, selectSector, (hoveredRow) => {
           const reg = chronoGhostRegistry.get("trarChartSvg");
           if (!reg) return;
-          if (!hoveredRow) { reg.setGhost(null); return; }
+          if (!hoveredRow || hoveredRow.key === sector.key) { reg.setGhost(null); return; }
           const ghostSeries = trarSeries(data, scopeSeries?.[hoveredRow.key]);
           reg.setGhost(hoveredRow, ghostSeries.points, horizon.key);
         });
         renderTrarLegend("trarChartLegend", `${horizon.label} (${sector.label})`, horizon,
           reference?.points.length ? `Référence · ${referenceLabel}` : null);
+        const liveLabel = horizon.key === "j90" ? "Taux à 90 jours"
+          : horizon.key === "moisSuivant" ? "Fin mois suivant" : "Fin mois d’échéance";
+        const benchmarkShortLabel = sector.key !== TRAR_DEFAULT_SECTOR ? "Réf. Tous sect." : "Réf. France";
         renderTrarChart("trarChartSvg", "trarChartTooltip", {
           points, horizon, scope: `${label} · ${sector.label}`,
           benchmarkPoints: reference?.points,
           benchmarkLabel: referenceLabel,
+          benchmarkShortLabel,
+          liveLabel,
+          liveShort: horizon.shortLabel,
           viewBoxWidth: 820,
           compactHeight: 376,
           chrono: true,

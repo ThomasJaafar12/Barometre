@@ -40,18 +40,19 @@
           rows: rankingRows,
           selectedKey: state.pcolSectorKey,
           polarity: "inverse",
+          toggleDefaultHint: true,
           valueLabel: "Nombre",
           formatValue: (value) => frNumber(value, 0),
           emptyMessage: "Aucune procédure sectorielle sur ce trimestre.",
           onHover: (hoveredRow) => {
             const reg = chronoGhostRegistry.get("pcolChartSvg");
             if (!reg) return;
-            if (!hoveredRow) { reg.setGhost(null); return; }
+            if (!hoveredRow || hoveredRow.key === state.pcolSectorKey) { reg.setGhost(null); return; }
             const pts = normalizePcolPoints(scope?.modes[state.pcolMode]?.[hoveredRow.key] || [], displayStartDate);
             reg.setGhost(hoveredRow, pts, "nb");
           },
           onSelect: (key) => {
-            state.pcolSectorKey = key;
+            state.pcolSectorKey = key === state.pcolSectorKey ? "population-entiere" : key;
             renderPcolModule();
             document.getElementById("pcolSectorPicker").querySelector(".employment-sector-trigger").focus({ preventScroll: true });
           },
@@ -89,13 +90,14 @@
           if (period) period.dateTime = active?.date || "";
           document.getElementById("pcolCurrentNb").textContent = active ? frNumber(active.nb, 0) : "—";
           document.getElementById("pcolCurrentJobs").textContent = active ? frNumber(active.jobs, 0) : "—";
-          renderEmploymentTrend("pcolCurrentNbYoY", active?.nb_yoy, "inverse");
-          renderEmploymentTrend("pcolCurrentNbQoQ", active?.nb_qoq, "inverse");
-          renderEmploymentTrend("pcolCurrentJobsYoY", active?.jobs_yoy, "inverse");
-          renderEmploymentTrend("pcolCurrentJobsQoQ", active?.jobs_qoq, "inverse");
+          renderEmploymentTrend("pcolCurrentNbYoY", active?.nb_yoy, "inverse", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend("pcolCurrentNbQoQ", active?.nb_qoq, "inverse", employmentSignedPercent, { horizon: "GT" });
+          renderEmploymentTrend("pcolCurrentJobsYoY", active?.jobs_yoy, "inverse", employmentSignedPercent, { horizon: "GA" });
+          renderEmploymentTrend("pcolCurrentJobsQoQ", active?.jobs_qoq, "inverse", employmentSignedPercent, { horizon: "GT" });
           const visiblePts = chronoSlicePoints(points, chronoGetState("pcolChartSvg").preset, "quarter");
           chronoRenderRangeGauge(kpiBlocks[0], active?.nb, visiblePts, (p) => p.nb, (v) => frNumber(v, 0));
           chronoRenderRangeGauge(kpiBlocks[1], active?.jobs, visiblePts, (p) => p.jobs, (v) => frNumber(v, 0));
+          chronoFitRailStats(pcolPanel);
         };
         updatePcolRail(latest, false);
 
@@ -109,12 +111,18 @@
           polarity: "inverse",
           openDataUrl: CHRONO_OPEN_DATA_URLS.pcol,
           sourceText: noteText,
+          tableCols: [
+            { key: "nb", label: "Nombre de procédures", swatch: "solid-blue", primary: true, format: (value) => frNumber(value, 0) },
+            { key: "nb_yoy", label: "Évol. proc. 1 an", csvLabel: "Évol. proc. 1 an (%)", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+            { key: "jobs", label: "Emplois menacés ou détruits", swatch: "dashed-green", format: (value) => frNumber(value, 0) },
+            { key: "jobs_yoy", label: "Évol. emplois 1 an", csvLabel: "Évol. emplois 1 an (%)", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+          ],
           onHoverPoint: updatePcolRail,
           description: `Évolution trimestrielle des procédures collectives et des emplois menacés ou détruits — ${mode.label}`,
           scope: `${scopeLabel()} • ${sector.label}`,
           series: [
-            { key: "nb", label: "Nombre de procédures", axisLabel: "Nb de procédures", compactAxisLabel: "Procédures", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
-            { key: "jobs", label: "Emplois menacés ou détruits", axisLabel: "Emplois menacés ou détruits", compactAxisLabel: "Emplois", color: "#00816D", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "jobs_yoy" },
+            { key: "nb", label: "Procédures collectives", shortLabel: "Procédures coll.", axisLabel: "Nb de procédures", compactAxisLabel: "Procédures", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
+            { key: "jobs", label: "Emplois menacés", shortLabel: "Emplois men.", axisLabel: "Emplois menacés", compactAxisLabel: "Emplois", color: "#006655", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "jobs_yoy" },
           ],
         });
       }

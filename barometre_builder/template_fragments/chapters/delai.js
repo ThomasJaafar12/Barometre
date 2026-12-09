@@ -131,6 +131,7 @@
           rows,
           selectedKey: state.delaiSectorKey,
           polarity: "inverse",
+          toggleDefaultHint: true,
           valueLabel: "Montant",
           formatLabel: (row) => row.label,
           formatValue: formatDelaiCurrency,
@@ -224,14 +225,17 @@
           if (kpiBlocks[1]) {
             let dureeEl = kpiBlocks[1].querySelector(".chrono-delai-duree");
             if (!dureeEl) {
-              dureeEl = textElement("div", "", "kpi-subnote chrono-delai-duree");
+              dureeEl = textElement("div", "", "rail-subnote chrono-delai-duree");
               kpiBlocks[1].querySelector(".employment-dashboard-level")?.append(dureeEl);
             }
-            dureeEl.textContent = active?.duree != null ? `Durée moyenne : ${frNumber(active.duree, 1)} mois` : "";
+            const hasDur = active?.duree != null;
+            dureeEl.textContent = hasDur ? `Durée moyenne : ${frNumber(active.duree, 1)} mois` : "";
+            dureeEl.hidden = !hasDur;
           }
           const visiblePts = chronoSlicePoints(points, chronoGetState("delaiChartSvg").preset, "quarter");
           chronoRenderRangeGauge(kpiBlocks[0], active?.nb, visiblePts, (p) => p.nb, (v) => frNumber(v, 0));
           chronoRenderRangeGauge(kpiBlocks[1], active?.mt, visiblePts, (p) => p.mt, formatDelaiCurrency);
+          chronoFitRailStats(delaiPanel);
         };
         updateDelaiRail(latestPoint, false);
 
@@ -241,13 +245,13 @@
         renderDelaiTopSectorsTable(
           topSectors,
           (secId) => {
-            state.delaiSectorKey = secId;
+            state.delaiSectorKey = secId === state.delaiSectorKey ? "ensemble" : secId;
             renderDelaiModule();
           },
           (hoveredRow) => {
             const reg = chronoGhostRegistry.get("delaiChartSvg");
             if (!reg) return;
-            if (!hoveredRow) { reg.setGhost(null); return; }
+            if (!hoveredRow || hoveredRow.key === state.delaiSectorKey) { reg.setGhost(null); return; }
             const rawGhost = modeData[hoveredRow.key] || [];
             let ghostPts = delaiPointWindows.get(rawGhost);
             if (!ghostPts) {
@@ -265,13 +269,19 @@
           ghostSeriesIndex: 1,
           openDataUrl: CHRONO_OPEN_DATA_URLS.delai,
           sourceText: "Source : Urssaf · Travailleurs indépendants, accords proactifs et sur demande.",
-          extraColumns: [{ key: "duree", label: "Durée moy.", format: (v) => (v != null ? `${frNumber(v, 1)} mois` : "—") }],
+          tableCols: [
+            { key: "nb", label: "Nombre d’accords", swatch: "solid-blue", primary: true, format: (value) => frNumber(value, 0) },
+            { key: "nb_yoy", label: "Évol. nb 1 an", csvLabel: "Évol. nb 1 an (%)", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+            { key: "mt", label: "Montant accordé", csvLabel: "Montant accordé (€)", swatch: "dashed-green", format: formatDelaiCurrency },
+            { key: "mt_yoy", label: "Évol. montant 1 an", csvLabel: "Évol. montant 1 an (%)", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+            { key: "duree", label: "Durée moy.", csvLabel: "Durée moyenne (mois)", format: (v) => (v != null ? `${frNumber(v, 1)} mois` : "—") },
+          ],
           onHoverPoint: updateDelaiRail,
           description: "Évolution trimestrielle des accords de délais de paiement des travailleurs indépendants",
           scope: sectorLabel,
           series: [
-            { key: "nb", label: "Nombre d’accords", axisLabel: "Nb d’accords", compactAxisLabel: "Accords", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: chronoFormatCompactCount, axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
-            { key: "mt", label: "Montant accordé", axisLabel: "Montant accordé", compactAxisLabel: "Montant", color: "#00816D", format: formatDelaiCurrency, pillFormat: formatDelaiCurrency, axisFormat: chronoFormatAxisMillions, yoyKey: "mt_yoy" },
+            { key: "nb", label: "Nombre d’accords", shortLabel: "Nb d’accords", axisLabel: "Nb d’accords", compactAxisLabel: "Accords", color: "#004B9B", format: (value) => frNumber(value, 0), pillFormat: (value) => frNumber(value, 0), axisFormat: chronoFormatAxisCount, yoyKey: "nb_yoy" },
+            { key: "mt", label: "Montant accordé", shortLabel: "Montant", axisLabel: "Montant accordé", compactAxisLabel: "Montant", color: "#006655", format: formatDelaiCurrency, pillFormat: formatDelaiCurrency, axisFormat: chronoFormatAxisMillions, yoyKey: "mt_yoy" },
           ],
         });
       }

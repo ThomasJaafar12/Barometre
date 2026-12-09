@@ -82,7 +82,9 @@
           rankingText(subText, sub);
 
           if (interactive) {
-            btn.title = sector.label || fullLabel;
+            btn.title = isSelected && config.toggleDefaultHint
+              ? "Cliquer à nouveau pour revenir à l’ensemble des secteurs"
+              : (sector.label || fullLabel);
             btn.setAttribute("aria-label", config.selectionLabel ? config.selectionLabel(sector) : `Afficher le secteur ${sector.label || fullLabel}`);
             if (config.selectedKey != null) btn.setAttribute("aria-pressed", String(isSelected));
             else btn.removeAttribute("aria-pressed");

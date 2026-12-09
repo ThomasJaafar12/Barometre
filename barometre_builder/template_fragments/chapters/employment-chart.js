@@ -31,11 +31,9 @@
 
       function drawEmploymentChart(config, rawPoints, metric) {
         const svgNode = document.getElementById(config.chartSvgId);
-        const svg = d3.select(svgNode);
         const chartShell = svgNode.closest(".employment-chart-shell");
         const mainPanel = svgNode.closest(".employment-main");
         const introEl = mainPanel?.querySelector(".employment-intro");
-        const legendRow = mainPanel?.querySelector(".legend-row");
         const tooltip = config.tooltipId ? document.getElementById(config.tooltipId) : null;
         if (tooltip) {
           tooltip.classList.remove("is-visible");
@@ -43,7 +41,18 @@
         }
         dismissVizTooltip(svgNode);
 
-        const { periodLabel = quarterLabel, periodType = "quarter", polarity = "standard", openDataUrl = "", sourceText = "", scopeText = "", onHoverPoint = null } = config;
+        svgNode._chronoAnimator?.cancel();
+        svgNode._chronoAnimator = null;
+
+        const {
+          periodLabel = quarterLabel,
+          periodType = "quarter",
+          polarity = "standard",
+          openDataUrl = "",
+          sourceText = "",
+          scopeText = "",
+          onHoverPoint = null,
+        } = config;
         const st = chronoGetState(config.chartSvgId);
         chronoMountToolbar(introEl, config.chartSvgId, {
           allowBase100: false,
@@ -52,264 +61,541 @@
         if (scopeText) chronoEnsureKicker(introEl, scopeText);
 
         const points = chronoSlicePoints(rawPoints || [], st.preset, periodType);
-        svg.selectAll(":scope > :not(desc)").remove();
+        while (svgNode.lastChild && svgNode.lastChild.nodeName !== "desc") {
+          svgNode.removeChild(svgNode.lastChild);
+        }
 
         const availableWidth = config.responsive ? svgNode.clientWidth : 820;
-        const compact = availableWidth > 0 && availableWidth < 600;
-        const width = compact ? Math.max(260, availableWidth) : 820;
+        const compact = availableWidth > 0 && availableWidth < 520;
+        const width = compact ? Math.max(280, Math.round(availableWidth)) : 820;
         const height = compact ? 342 : 390;
-        const margin = { top: compact ? 44 : 52, right: compact ? 62 : 84, bottom: 34, left: compact ? 54 : 70 };
-        const innerWidth = width - margin.left - margin.right;
-        const innerHeight = height - margin.top - margin.bottom;
-        const root = svg.attr("viewBox", `0 0 ${width} ${height}`);
+        const margin = compact
+          ? { top: 28, right: 54, bottom: 32, left: 54 }
+          : { top: 30, right: 74, bottom: 34, left: 74 };
+        const plotW = width - margin.left - margin.right;
+        const plotH = height - margin.top - margin.bottom;
+        svgNode.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
         const chartInk = "#004B9B";
         const chartMuted = paletteToken("employment-chart-muted", "#55647a");
-        const chartGrid = paletteToken("employment-chart-grid", "rgba(148,163,184,0.22)");
-        const chartGridStrong = paletteToken("employment-chart-grid-strong", "rgba(71,85,105,0.42)");
         const chartPositive = paletteToken("employment-chart-positive", "#0EA5A8");
         const chartNegative = paletteToken("employment-chart-negative", "#E11D48");
+        const yoyBarColor = (val) => (val >= 0 ? chartPositive : chartNegative);
         const hasLevel = (point) => Number.isFinite(point[metric.levelKey]);
         const hasYoY = (point) => Number.isFinite(point[metric.yoyKey]);
+        const subKey = metric.subChangeKey || (periodType === "month" ? "monthlyChange" : "qoq");
+        const subHz = periodType === "quarter" ? "GT" : "GM";
+        const subLabel = periodType === "quarter" ? "Gliss. trimestriel" : "Gliss. mensuel";
 
-        const cursorPill = chronoEnsureCursorPill(chartShell);
-        chronoHideCursorPill(cursorPill);
-        chronoSetGhostChip(legendRow, null);
+        chronoSetFloatingGhostChip(chartShell, null);
+
+        const liveSamples = points.map((p) => ({
+          dateText: periodLabel(p.date),
+          val1: metric.tooltipLevel(p[metric.levelKey]),
+          val2: chronoSigned(p[metric.yoyKey], "%", 1),
+          delta1: chronoFormatDeltaText(p[metric.yoyKey], { unit: "%", decimals: 1, horizon: "GA" }),
+          delta2: chronoFormatDeltaText(p[subKey], { unit: "%", decimals: 1, horizon: subHz }),
+        }));
+        const liveStrip = chronoMountLiveStrip(mainPanel, chartShell, {
+          hasV2: true,
+          swatch1: "solid-blue",
+          swatch2: "combo-bars",
+          full1: metric.liveLabel || metric.label,
+          short1: metric.liveShort || metric.liveLabel || metric.label,
+          full2: "Glissement annuel",
+          short2: "Gliss. annuel",
+          samples: liveSamples,
+        });
 
         const latestValid = [...points].reverse().find(hasLevel) || points[points.length - 1];
         onHoverPoint?.(latestValid, false);
+
+        const chart = svgElement("g", { transform: `translate(${margin.left},${margin.top})` });
+        svgNode.append(chart);
+
+        const hasData = points.some(hasLevel);
+        let applyHoverFn = null;
 
         chronoMountFooter(mainPanel, {
           svgId: config.chartSvgId,
           sourceText,
           openDataUrl,
           rows: points,
+          polarity,
+          activeIdx: st.hoverIdx ?? (st.pinnedIdx != null ? Math.min(points.length - 1, st.pinnedIdx) : points.length - 1),
           columns: [
-            { key: metric.levelKey, label: metric.label, format: metric.tooltipLevel },
-            { key: metric.yoyKey, label: "Glissement annuel", format: (v) => chronoSigned(v, "%", 1) },
+            { key: metric.levelKey, label: metric.tableLabel || metric.label, csvLabel: metric.csvLabel || metric.tableLabel || metric.label, swatch: "solid-blue", primary: true, format: metric.tableFormat || metric.tooltipLevel },
+            { key: metric.yoyKey, label: "Gliss. annuel", csvLabel: "Gliss. annuel (%)", swatch: "combo-bars", trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
+            { key: subKey, label: subLabel, csvLabel: `${subLabel} (%)`, trend: true, unit: "%", format: (v) => chronoSigned(v, "%", 1) },
           ],
           formatPeriod: periodLabel,
-        });
-
-        const chart = root.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
-        if (!points.some(hasLevel)) {
-          chart.append("text").attr("x", innerWidth / 2).attr("y", innerHeight / 2).attr("text-anchor", "middle")
-            .attr("fill", chartMuted).text("Données indisponibles");
-          chronoGhostRegistry.delete(config.chartSvgId);
-          return;
-        }
-
-        const yoyValues = points.filter(hasYoY).map((point) => point[metric.yoyKey]);
-        const levelValues = points.filter(hasLevel).map((point) => point[metric.levelKey]);
-        let yoyMin = d3.min(yoyValues) ?? -1;
-        let yoyMax = d3.max(yoyValues) ?? 1;
-        const yoyPad = Math.max(0.6, (yoyMax - yoyMin) * 0.12);
-        yoyMin = Math.min(0, yoyMin - yoyPad);
-        yoyMax = Math.max(0, yoyMax + yoyPad);
-        let levelMin = d3.min(levelValues) ?? 0;
-        let levelMax = d3.max(levelValues) ?? 1;
-        const levelPad = Math.max(levelMax * 0.02, (levelMax - levelMin) * 0.08) || 1;
-        levelMin -= levelPad;
-        levelMax += levelPad;
-
-        const dates = points.map((point) => point.date);
-        const xScale = d3.scalePoint().domain(dates).range([0, innerWidth]).padding(0.22);
-        const x = (point) => xScale(point.date);
-        const yYoY = d3.scaleLinear().domain([yoyMin, yoyMax]).nice().range([innerHeight, 0]);
-        const yLevel = d3.scaleLinear().domain([levelMin, levelMax]).nice().range([innerHeight, 0]);
-        const barStep = xScale.step();
-        const barWidth = Math.max(3, Math.min(13, barStep * 0.68));
-
-        chart.append("g")
-          .selectAll("line")
-          .data(yYoY.ticks(compact ? 4 : 5))
-          .join("line")
-          .attr("x1", 0).attr("x2", innerWidth)
-          .attr("y1", (value) => yYoY(value)).attr("y2", (value) => yYoY(value))
-          .attr("stroke", (value) => value === 0 ? chartGridStrong : chartGrid)
-          .attr("stroke-width", (value) => value === 0 ? 1.3 : 1)
-          .attr("stroke-dasharray", (value) => value === 0 ? null : "3 3");
-
-        const leftAxis = chart.append("g")
-          .call(d3.axisLeft(yYoY).ticks(compact ? 4 : 5).tickSize(0).tickPadding(8).tickFormat((value) => `${frNumber(value, 0)} %`));
-        leftAxis.select(".domain").remove();
-        leftAxis.selectAll("text").attr("fill", chartMuted).style("font-family", "IBM Plex Mono, monospace").style("font-size", "11px");
-
-        const rightAxis = chart.append("g")
-          .attr("transform", `translate(${innerWidth},0)`)
-          .call(d3.axisRight(yLevel).ticks(compact ? 4 : 5).tickSize(0).tickPadding(8).tickFormat((value) => metric.axisTick(value)));
-        rightAxis.select(".domain").remove();
-        rightAxis.selectAll("text").attr("fill", chartInk).style("font-family", "IBM Plex Mono, monospace").style("font-size", "11px").style("font-weight", "500");
-
-        chart.append("text").attr("x", -4).attr("y", -12).attr("fill", chartMuted)
-          .style("font-family", "IBM Plex Mono, monospace").style("font-size", "10.5px").style("font-weight", "600")
-          .text(compact ? "Gliss. annuel" : "Glissement annuel (%)");
-
-        chart.append("text").attr("x", innerWidth + 4).attr("y", -12).attr("text-anchor", "end").attr("fill", chartInk)
-          .style("font-family", "IBM Plex Mono, monospace").style("font-size", "10.5px").style("font-weight", "600")
-          .text(compact && metric.compactAxisTitle ? metric.compactAxisTitle : metric.axisTitle);
-
-        const zeroY = yYoY(0);
-        chart.append("g")
-          .selectAll("rect")
-          .data(points.filter(hasYoY))
-          .join("rect")
-          .attr("class", "employment-yoy-bar")
-          .attr("x", (point) => x(point) - barWidth / 2)
-          .attr("y", (point) => point[metric.yoyKey] >= 0 ? yYoY(point[metric.yoyKey]) : zeroY)
-          .attr("width", barWidth)
-          .attr("height", (point) => Math.max(1, Math.abs(yYoY(point[metric.yoyKey]) - zeroY)))
-          .attr("rx", 1.5)
-          .attr("fill", (point) => point[metric.yoyKey] >= 0 ? chartPositive : chartNegative)
-          .attr("opacity", 0.85);
-
-        const line = d3.line().defined(hasLevel).x(x).y((point) => yLevel(point[metric.levelKey])).curve(d3.curveMonotoneX);
-        chart.append("path").datum(points).attr("class", "employment-level-line")
-          .attr("d", line).attr("fill", "none").attr("stroke", chartInk)
-          .attr("stroke-width", 2.8).attr("stroke-linecap", "round").attr("stroke-linejoin", "round");
-
-        if (latestValid && hasLevel(latestValid)) {
-          chart.append("circle").attr("cx", x(latestValid)).attr("cy", yLevel(latestValid[metric.levelKey]))
-            .attr("r", 4.5).attr("fill", "#FFFFFF").attr("stroke", chartInk).attr("stroke-width", 2.4);
-        }
-
-        // Ghost Sector / Region Overlay
-        const ghostLayer = chart.append("g").style("pointer-events", "none");
-        chronoGhostRegistry.set(config.chartSvgId, {
-          setGhost(row, rawGhostSeries, ghostValueKey) {
-            ghostLayer.selectAll("*").remove();
-            chronoSetGhostChip(legendRow, row);
-            if (!row || !rawGhostSeries) return;
-            const dateMap = new Map(rawGhostSeries.map((p) => [p.date, p[ghostValueKey]]));
-            const ghostPts = points.map((p) => ({ date: p.date, val: dateMap.get(p.date) ?? null }));
-            const vals = ghostPts.map((p) => p.val).filter(Number.isFinite);
-            if (!vals.length) return;
-            const gMin = d3.min(vals);
-            const gMax = d3.max(vals);
-            const gPad = Math.max(gMax * 0.02, (gMax - gMin) * 0.1) || 1;
-            const yGhost = d3.scaleLinear().domain([gMin - gPad, gMax + gPad]).nice().range([innerHeight, 0]);
-            const gLine = d3.line().defined((p) => Number.isFinite(p.val)).x((p) => xScale(p.date)).y((p) => yGhost(p.val)).curve(d3.curveMonotoneX);
-            ghostLayer.append("path").datum(ghostPts).attr("d", gLine).attr("fill", "none")
-              .attr("stroke", "#D97706").attr("stroke-width", 2.1).attr("stroke-dasharray", "6 4").attr("opacity", 0.9);
-            const lastG = [...ghostPts].reverse().find((p) => Number.isFinite(p.val));
-            if (lastG) {
-              const lx = xScale(lastG.date);
-              const ly = Math.max(12, Math.min(innerHeight - 12, yGhost(lastG.val)));
-              ghostLayer.append("circle").attr("cx", lx).attr("cy", ly).attr("r", 4).attr("fill", "#D97706").attr("stroke", "#FFFFFF").attr("stroke-width", 1.5);
-              const parts = chronoSplitSectorLabel(row.label || row.name);
-              const txt = `${parts.code || parts.name} : ${metric.tooltipLevel(lastG.val)}`;
-              const tw = txt.length * 6.3 + 12;
-              const bg = ghostLayer.append("g").attr("transform", `translate(${Math.max(4, lx - tw - 8)}, ${ly - 10})`);
-              bg.append("rect").attr("width", tw).attr("height", 20).attr("rx", 4).attr("fill", "#D97706");
-              bg.append("text").attr("x", 6).attr("y", 13.5).attr("fill", "#FFFFFF").style("font-size", "10px").style("font-weight", "700").text(txt);
-            }
+          onSelectIndex: (idx) => {
+            if (!hasData || idx < 0 || idx >= points.length) return;
+            st.pinnedIdx = idx;
+            st.hoverIdx = idx;
+            applyHoverFn?.(idx, true);
           },
         });
 
-        const tickDates = employmentYearTicks(dates, xScale, compact);
-        const xAxis = chart.append("g").attr("transform", `translate(0,${innerHeight})`)
-          .call(d3.axisBottom(xScale).tickValues(tickDates).tickSize(5).tickPadding(8)
-            .tickFormat((d) => d === dates[dates.length - 1] ? periodLabel(d) : d.slice(0, 4)));
-        xAxis.select(".domain").attr("stroke", chartGridStrong);
-        xAxis.selectAll("line").attr("stroke", chartGridStrong);
-        xAxis.selectAll("text").attr("fill", chartMuted).style("font-family", "IBM Plex Mono, monospace").style("font-size", "11px")
-          .attr("text-anchor", (_, i) => i === tickDates.length - 1 ? "end" : i === 0 ? "start" : "middle");
+        if (!hasData) {
+          const emptyTxt = svgElement("text", {
+            x: plotW / 2, y: plotH / 2, "text-anchor": "middle", fill: chartMuted, "font-size": "13px",
+          });
+          emptyTxt.textContent = "Données indisponibles";
+          chart.append(emptyTxt);
+          chronoGhostRegistry.delete(config.chartSvgId);
+          chronoPopulateLiveStrip(liveStrip, {
+            dateText: "—",
+            val1: "—",
+            val2: "—",
+            hasV2: true,
+            polarity,
+            d1Val: null, d1Hz: "GA",
+            d2Val: null, d2Hz: subHz,
+          }, false);
+          return;
+        }
 
-        // Hover & Delta Bridge Layers
-        const hoverBand = chart.append("rect").attr("y", 0).attr("height", innerHeight).attr("width", Math.max(8, barStep))
-          .attr("fill", "rgba(0,75,155,0.065)").style("opacity", 0).style("pointer-events", "none");
-        const crosshair = chart.append("line").attr("y1", 0).attr("y2", innerHeight).attr("stroke", chartMuted)
-          .attr("stroke-width", 1.1).attr("stroke-dasharray", "3 3").style("opacity", 0).style("pointer-events", "none");
-        const levelMarker = chart.append("circle").attr("r", 5.5).attr("fill", chartInk)
-          .attr("stroke", "#FFFFFF").attr("stroke-width", 2.2).style("opacity", 0).style("pointer-events", "none");
+        const defs = svgElement("defs");
+        const clipId = `${config.chartSvgId}-clip`;
+        const clip = svgElement("clipPath", { id: clipId });
+        clip.append(svgElement("rect", { x: -6, y: -8, width: plotW + 12, height: plotH + 16 }));
+        defs.append(clip);
+        svgNode.insertBefore(defs, chart);
 
-        const axisTagGroup = chart.append("g").style("pointer-events", "none").style("opacity", 0);
-        const leftTag = axisTagGroup.append("g");
-        const leftTagRect = leftTag.append("rect").attr("height", 21).attr("rx", 4).attr("stroke", "#FFFFFF").attr("stroke-width", 1.5);
-        const leftTagText = leftTag.append("text").attr("y", 14).attr("fill", "#FFFFFF").style("font-size", "10.5px").style("font-weight", "700");
-        const rightTag = axisTagGroup.append("g");
-        const rightTagRect = rightTag.append("rect").attr("height", 21).attr("rx", 4).attr("fill", chartInk).attr("stroke", "#FFFFFF").attr("stroke-width", 1.5);
-        const rightTagText = rightTag.append("text").attr("y", 14).attr("fill", "#FFFFFF").style("font-size", "10.5px").style("font-weight", "700");
+        const n = points.length;
+        const xPad = 12;
+        const xStep = n > 1 ? (plotW - xPad * 2) / (n - 1) : 0;
+        const xCoords = points.map((_, i) => xPad + i * xStep);
+        const stepW = Math.max(4, xStep || 12);
 
-        let activeIdx = points.length - 1;
-        const showAt = (index, isHovering) => {
-          activeIdx = index;
-          const pt = points[index];
-          const px = x(pt);
-          crosshair.attr("x1", px).attr("x2", px).style("opacity", isHovering ? 0.85 : 0);
-          hoverBand.attr("x", px - Math.max(8, barStep) / 2).style("opacity", isHovering ? 1 : 0);
+        const computeComboScale = (extraGhostVals = null) => {
+          const yoyVals = points.filter(hasYoY).map((p) => p[metric.yoyKey]);
+          const lVals = [...points.filter(hasLevel).map((p) => p[metric.levelKey]), ...(extraGhostVals || [])].filter(Number.isFinite);
+          const yMin = Math.min(0, ...(yoyVals.length ? yoyVals : [0]));
+          const yMax = Math.max(0, ...(yoyVals.length ? yoyVals : [1]));
+          const yPad = Math.max(0.6, (yMax - yMin) * 0.12);
+          const leftTicks = chronoNiceTicks(Math.min(0, yMin - yPad), Math.max(0, yMax + yPad), 5);
+          const leftDomain = [leftTicks[0], leftTicks[leftTicks.length - 1]];
 
-          if (isHovering && hasLevel(pt)) {
-            levelMarker.attr("cx", px).attr("cy", yLevel(pt[metric.levelKey])).style("opacity", 1);
-          } else {
-            levelMarker.style("opacity", 0);
+          const lMin = Math.min(...lVals);
+          const lMax = Math.max(...lVals);
+          const lPad = Math.max(lMax * 0.02, (lMax - lMin) * 0.08) || 1;
+          const loR = lMin >= 0 ? Math.max(0, lMin - lPad) : lMin - lPad;
+          const rightTicks = chronoNiceTicks(loR, lMax + lPad, 5);
+          const rightDomain = [rightTicks[0], rightTicks[rightTicks.length - 1]];
+          return { leftTicks, leftDomain, rightTicks, rightDomain };
+        };
+
+        const baseScale = computeComboScale(null);
+        const gridLayer = svgElement("g");
+        const leftAxisLayer = svgElement("g");
+        const rightAxisLayer = svgElement("g");
+        const seriesLayer = svgElement("g", { "clip-path": `url(#${clipId})` });
+        const xAxisLayer = svgElement("g");
+        const ghostLayer = svgElement("g", { "pointer-events": "none" });
+        const dynamicLayer = svgElement("g", { "pointer-events": "none" });
+        const hitArea = svgElement("rect", {
+          class: "employment-point-hit",
+          x: 0, y: 0, width: plotW, height: plotH,
+          fill: "transparent", "pointer-events": "all",
+          tabindex: 0, role: "slider",
+          "aria-label": `Explorer les valeurs de ${metric.label}`,
+          "aria-valuemin": 1, "aria-valuemax": n,
+          style: "cursor: crosshair;",
+        });
+
+        const view = {
+          baseLeftDomain: baseScale.leftDomain,
+          baseRightDomain: baseScale.rightDomain,
+          baseLeftTicks: baseScale.leftTicks,
+          baseRightTicks: baseScale.rightTicks,
+          curLeftDomain: [...baseScale.leftDomain],
+          curRightDomain: [...baseScale.rightDomain],
+          curLeftTicks: baseScale.leftTicks,
+          curRightTicks: baseScale.rightTicks,
+          leftTickNodes: [],
+          rightTickNodes: [],
+          activeGhost: null,
+          ghostOpacity: 0,
+          ghostPathEl: null,
+          ghostDotEl: null,
+          yLeft: null,
+          yRight: null,
+          isAlive: () => svgNode.isConnected && svgNode._chronoView === view,
+          renderAxisAndGrid(leftDom, rightDom, leftBlend, rightBlend) {
+            view.yLeft = (v) => plotH - ((v - leftDom[0]) / Math.max(1e-6, leftDom[1] - leftDom[0])) * plotH;
+            view.yRight = (v) => plotH - ((v - rightDom[0]) / Math.max(1e-6, rightDom[1] - rightDom[0])) * plotH;
+            const edgeFade = (gy) => (gy < 0 ? Math.max(0, 1 + gy / 8) : (gy > plotH ? Math.max(0, 1 - (gy - plotH) / 8) : 1));
+
+            const gridEls = [];
+            const leftEls = [];
+            const leftTickNodes = [];
+            chronoMergeTickBlends(leftBlend.fromTicks, leftBlend.toTicks, leftBlend.progress).forEach(({ val: tv, alpha, isTarget }) => {
+              const gy = view.yLeft(tv);
+              const op = alpha * edgeFade(gy);
+              if (op <= 0.01) return;
+              const isZero = tv === 0;
+              gridEls.push(svgElement("line", {
+                x1: 0, x2: plotW, y1: gy, y2: gy,
+                stroke: isZero ? "rgba(71,85,105,0.42)" : "rgba(148,163,184,0.22)",
+                "stroke-width": isZero ? 1.3 : 1,
+                "stroke-dasharray": isZero ? "none" : "3 3",
+                opacity: op.toFixed(3),
+              }));
+              const lb = svgElement("text", {
+                class: "chrono-axis-text",
+                x: -8, y: gy + 4, fill: chartMuted, "text-anchor": "end",
+                "font-size": "11px", "font-weight": "400",
+                opacity: op.toFixed(3),
+              });
+              lb.textContent = `${frNumber(tv, 0)} %`;
+              leftEls.push(lb);
+              if (isTarget) leftTickNodes.push({ gy, node: lb, baseOpacity: op });
+            });
+            gridLayer.replaceChildren(...gridEls);
+            leftAxisLayer.replaceChildren(...leftEls);
+            view.leftTickNodes = leftTickNodes;
+
+            const rightEls = [];
+            const rightTickNodes = [];
+            chronoMergeTickBlends(rightBlend.fromTicks, rightBlend.toTicks, rightBlend.progress).forEach(({ val: tv, alpha, isTarget }) => {
+              const gy = view.yRight(tv);
+              const op = alpha * edgeFade(gy);
+              if (op <= 0.01) return;
+              const lb = svgElement("text", {
+                class: "chrono-axis-text",
+                x: plotW + 8, y: gy + 4, fill: chartInk, "text-anchor": "start",
+                "font-size": "11px", "font-weight": "500",
+                opacity: op.toFixed(3),
+              });
+              lb.textContent = metric.axisTick(tv);
+              rightEls.push(lb);
+              if (isTarget) rightTickNodes.push({ gy, node: lb, baseOpacity: op });
+            });
+            rightAxisLayer.replaceChildren(...rightEls);
+            view.rightTickNodes = rightTickNodes;
+          },
+          updateSeriesGeometry(ghostState) {
+            const lPts = points.map((p, i) => ({ x: xCoords[i], y: hasLevel(p) ? view.yRight(p[metric.levelKey]) : null }));
+            if (line1Path) line1Path.setAttribute("d", chronoMonotonePath(lPts));
+            const lastP = [...lPts].reverse().find((p) => Number.isFinite(p.y));
+            if (endDot1 && lastP) {
+              endDot1.setAttribute("cx", lastP.x.toFixed(2));
+              endDot1.setAttribute("cy", lastP.y.toFixed(2));
+            }
+            if (ghostState && ghostState.opacity > 0.01) {
+              const gPts = points.map((_, i) => {
+                const v = ghostState.vals[i];
+                return { x: xCoords[i], y: Number.isFinite(v) ? view.yRight(v) : null };
+              });
+              const dPath = chronoMonotonePath(gPts);
+              const lastG = [...gPts].reverse().find((p) => Number.isFinite(p.y));
+              if (!view.ghostPathEl || !view.ghostPathEl.isConnected) {
+                view.ghostPathEl = svgElement("path", {
+                  fill: "none", stroke: "#D97706", "stroke-width": 2.2, "stroke-dasharray": "6 4",
+                });
+                view.ghostDotEl = svgElement("circle", {
+                  r: 4, fill: "#D97706", stroke: "#FFFFFF", "stroke-width": 1.6,
+                });
+                ghostLayer.replaceChildren(view.ghostPathEl, view.ghostDotEl);
+              }
+              view.ghostPathEl.setAttribute("d", dPath);
+              view.ghostPathEl.setAttribute("opacity", ghostState.opacity.toFixed(3));
+              if (lastG) {
+                view.ghostDotEl.setAttribute("cx", lastG.x.toFixed(2));
+                view.ghostDotEl.setAttribute("cy", lastG.y.toFixed(2));
+                view.ghostDotEl.setAttribute("opacity", ghostState.opacity.toFixed(3));
+              } else {
+                view.ghostDotEl.setAttribute("opacity", "0");
+              }
+            } else {
+              view.ghostPathEl = null;
+              view.ghostDotEl = null;
+              ghostLayer.replaceChildren();
+            }
+            if (st.pinnedIdx != null) {
+              applyHover(Math.min(n - 1, st.pinnedIdx), true);
+            } else if (st.hoverIdx != null && dynamicLayer.childNodes.length) {
+              applyHover(st.hoverIdx, true);
+            }
+          },
+        };
+
+        svgNode._chronoView = view;
+        const animator = chronoCreateScaleAnimator(view);
+        svgNode._chronoAnimator = animator;
+
+        view.renderAxisAndGrid(
+          baseScale.leftDomain, baseScale.rightDomain,
+          { fromTicks: baseScale.leftTicks, toTicks: baseScale.leftTicks, progress: 1 },
+          { fromTicks: baseScale.rightTicks, toTicks: baseScale.rightTicks, progress: 1 },
+        );
+
+        const ltTitle = svgElement("text", {
+          class: "chrono-axis-text", x: -4, y: -12, fill: chartMuted, "font-size": "10.5px", "font-weight": "600",
+        });
+        ltTitle.textContent = compact ? "Gliss. annuel (%)" : "Glissement annuel (%)";
+        const rtTitle = svgElement("text", {
+          class: "chrono-axis-text", x: plotW + 4, y: -12, "text-anchor": "end", fill: chartInk, "font-size": "10.5px", "font-weight": "600",
+        });
+        rtTitle.textContent = compact && metric.compactAxisTitle ? metric.compactAxisTitle : metric.axisTitle;
+        chart.append(ltTitle, rtTitle);
+
+        const barW = Math.max(2.5, Math.min(13, (xStep || 12) * 0.68));
+        const zeroY = view.yLeft(0);
+        points.forEach((p, i) => {
+          if (!hasYoY(p)) return;
+          const yoyVal = p[metric.yoyKey];
+          const by = yoyVal >= 0 ? view.yLeft(yoyVal) : zeroY;
+          const bh = Math.max(1, Math.abs(view.yLeft(yoyVal) - zeroY));
+          seriesLayer.append(svgElement("rect", {
+            class: "employment-yoy-bar",
+            x: xCoords[i] - barW / 2, y: by, width: barW, height: bh, rx: 1.5,
+            fill: yoyBarColor(yoyVal),
+            opacity: 0.85,
+          }));
+        });
+
+        const line1Path = svgElement("path", {
+          class: "employment-level-line",
+          fill: "none", stroke: chartInk, "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round",
+        });
+        seriesLayer.append(line1Path);
+        let endDot1 = null;
+        if (points.some(hasLevel)) {
+          endDot1 = svgElement("circle", {
+            r: 4.5, fill: "#FFFFFF", stroke: chartInk, "stroke-width": 2.4,
+          });
+          seriesLayer.append(endDot1);
+        }
+        seriesLayer.append(ghostLayer);
+
+        xAxisLayer.append(svgElement("line", { x1: 0, x2: plotW, y1: plotH, y2: plotH, stroke: "rgba(71,85,105,0.42)" }));
+        const stepY = compact ? (st.preset === "all" && n > 24 ? 3 : 2) : (st.preset === "all" && n > 60 ? 2 : 1);
+        const minGap = compact ? 42 : 44;
+        const tickIdx = [];
+        const seenY = new Set();
+        points.forEach((p, idx) => {
+          const yr = Number(p.date.slice(0, 4));
+          if (!seenY.has(yr) && (idx === 0 || yr % stepY === 0 || idx === n - 1)) {
+            seenY.add(yr);
+            if (!tickIdx.length || xCoords[idx] - xCoords[tickIdx[tickIdx.length - 1]] >= minGap) {
+              tickIdx.push(idx);
+            }
           }
+        });
+        if (tickIdx.length > 1 && xCoords[n - 1] - xCoords[tickIdx[tickIdx.length - 1]] < (compact ? 58 : 66)) tickIdx.pop();
+        if (!tickIdx.includes(n - 1)) tickIdx.push(n - 1);
 
-          if (isHovering) {
-            axisTagGroup.style("opacity", 1);
-            if (hasYoY(pt)) {
-              const yoyVal = pt[metric.yoyKey];
-              const ly = Math.max(11, Math.min(innerHeight - 11, yYoY(yoyVal)));
-              const lStr = chronoSigned(yoyVal, "%", 1);
-              const lw = Math.max(46, lStr.length * 6.8 + 14);
-              leftTag.style("opacity", 1).attr("transform", `translate(${-lw - 6},${ly - 10.5})`);
-              leftTagRect.attr("width", lw).attr("fill", yoyVal >= 0 ? chartPositive : chartNegative);
-              leftTagText.attr("x", lw - 7).attr("text-anchor", "end").text(lStr);
-            } else {
-              leftTag.style("opacity", 0);
-            }
-            if (hasLevel(pt)) {
-              const ry = Math.max(11, Math.min(innerHeight - 11, yLevel(pt[metric.levelKey])));
-              const rStr = metric.tooltipLevel(pt[metric.levelKey]);
-              const rw = Math.max(48, rStr.length * 6.8 + 14);
-              rightTag.style("opacity", 1).attr("transform", `translate(${innerWidth + 6},${ry - 10.5})`);
-              rightTagRect.attr("width", rw);
-              rightTagText.attr("x", 7).attr("text-anchor", "start").text(rStr);
-            } else {
-              rightTag.style("opacity", 0);
-            }
+        tickIdx.forEach((idx, pos) => {
+          const tx = xCoords[idx];
+          const tickG = svgElement("g", { class: "tick" });
+          tickG.__data__ = points[idx].date;
+          tickG.append(svgElement("line", { x1: tx, x2: tx, y1: plotH, y2: plotH + 5, stroke: "rgba(71,85,105,0.42)" }));
+          const lb = svgElement("text", {
+            class: "chrono-axis-text",
+            x: tx, y: plotH + 20, fill: "#475569", "font-size": "11px",
+            "text-anchor": pos === tickIdx.length - 1 ? "end" : pos === 0 ? "start" : "middle",
+          });
+          lb.textContent = idx === n - 1 ? chronoFormatPeriodShort(points[idx].date, periodType) : points[idx].date.slice(0, 4);
+          tickG.append(lb);
+          xAxisLayer.append(tickG);
+        });
 
+        chart.append(gridLayer, leftAxisLayer, rightAxisLayer, seriesLayer, xAxisLayer, dynamicLayer, hitArea);
+
+        function hideHover() {
+          const restPt = points[n - 1];
+          if (restPt) {
+            chronoPopulateLiveStrip(liveStrip, {
+              dateText: periodLabel(restPt.date),
+              isoDate: restPt.date,
+              val1: metric.tooltipLevel(restPt[metric.levelKey]),
+              val2: chronoSigned(restPt[metric.yoyKey], "%", 1),
+              hasV2: true,
+              polarity,
+              d1Val: restPt[metric.yoyKey], d1Hz: "GA",
+              d2Val: restPt[subKey], d2Hz: subHz,
+            }, false);
+          }
+          dynamicLayer.replaceChildren();
+          view.leftTickNodes.forEach(({ node, baseOpacity }) => { node.style.opacity = String(baseOpacity ?? 1); });
+          view.rightTickNodes.forEach(({ node, baseOpacity }) => { node.style.opacity = String(baseOpacity ?? 1); });
+          onHoverPoint?.(latestValid, false);
+          chronoSyncValuesActiveRow(mainPanel, config.chartSvgId, n - 1);
+        }
+
+        function applyHover(idx, isHovering) {
+          if (!view.isAlive()) return;
+          if (!isHovering || idx == null || idx < 0 || idx >= n) {
+            hideHover();
+            return;
+          }
+          const pt = points[idx];
+          const px = xCoords[idx];
+          dynamicLayer.replaceChildren(
+            svgElement("rect", { x: px - stepW / 2, y: 0, width: stepW, height: plotH, fill: "rgba(0,75,155,0.065)" }),
+            svgElement("line", { x1: px, x2: px, y1: -10, y2: plotH, stroke: "var(--topic-accent)", "stroke-width": 1.4, opacity: 0.85 }),
+          );
+
+          const leftPos = [];
+          if (hasYoY(pt)) {
             const yoyVal = pt[metric.yoyKey];
-            const deltaPart = Number.isFinite(yoyVal) ? `${chronoSigned(yoyVal, "%", 1)} /an` : "";
-            chronoShowCursorPill(
-              cursorPill, svgNode, chartShell, width, margin.left, px,
-              periodLabel(pt.date), metric.tooltipLevel(pt[metric.levelKey]), deltaPart, chronoTone(yoyVal, polarity),
-            );
-          } else {
-            axisTagGroup.style("opacity", 0);
-            chronoHideCursorPill(cursorPill);
+            const ly = Math.max(11, Math.min(plotH - 11, view.yLeft(yoyVal)));
+            const str = chronoSigned(yoyVal, "%", 1);
+            const tw = Math.max(46, Math.ceil(chronoMeasureTextPx(str, "700 10.5px Inter, sans-serif")) + 14);
+            leftPos.push(ly);
+            const gTag = svgElement("g", { transform: `translate(${-tw - 6},${ly - 10.5})` });
+            gTag.append(svgElement("rect", { width: tw, height: 21, rx: 4, fill: yoyBarColor(yoyVal), stroke: "#FFFFFF", "stroke-width": 1.5 }));
+            const tx = svgElement("text", { x: tw - 7, y: 14, fill: "#FFFFFF", "text-anchor": "end", "font-size": "10.5px", "font-weight": "700" });
+            tx.textContent = str;
+            gTag.append(tx);
+            dynamicLayer.append(gTag);
           }
+          view.leftTickNodes.forEach(({ gy, node, baseOpacity }) => {
+            node.style.opacity = leftPos.some((ty) => Math.abs(gy - ty) < 16) ? "0" : String(baseOpacity ?? 1);
+          });
 
-          onHoverPoint?.(pt, isHovering);
-        };
+          const rightPos = [];
+          if (hasLevel(pt)) {
+            const ry = view.yRight(pt[metric.levelKey]);
+            dynamicLayer.append(svgElement("circle", { cx: px, cy: ry, r: 5.5, fill: chartInk, stroke: "#FFFFFF", "stroke-width": 2.2 }));
+            const clampedRy = Math.max(11, Math.min(plotH - 11, ry));
+            const str = metric.tooltipLevel(pt[metric.levelKey]);
+            const tw = Math.max(48, Math.ceil(chronoMeasureTextPx(str, "700 10.5px Inter, sans-serif")) + 14);
+            rightPos.push(clampedRy);
+            const gTag = svgElement("g", { transform: `translate(${plotW + 6},${clampedRy - 10.5})` });
+            gTag.append(svgElement("rect", { width: tw, height: 21, rx: 4, fill: chartInk, stroke: "#FFFFFF", "stroke-width": 1.5 }));
+            const tx = svgElement("text", { x: 7, y: 14, fill: "#FFFFFF", "text-anchor": "start", "font-size": "10.5px", "font-weight": "700" });
+            tx.textContent = str;
+            gTag.append(tx);
+            dynamicLayer.append(gTag);
+          }
+          view.rightTickNodes.forEach(({ gy, node, baseOpacity }) => {
+            node.style.opacity = rightPos.some((ty) => Math.abs(gy - ty) < 16) ? "0" : String(baseOpacity ?? 1);
+          });
 
-        const hitArea = chart.append("rect").attr("class", "employment-point-hit")
-          .attr("x", 0).attr("y", 0).attr("width", innerWidth).attr("height", innerHeight)
-          .attr("fill", "transparent").attr("pointer-events", "all")
-          .attr("tabindex", 0).attr("role", "slider")
-          .attr("aria-label", `Explorer les valeurs de ${metric.label}`)
-          .attr("aria-valuemin", 1).attr("aria-valuemax", points.length)
-          .style("cursor", "crosshair");
+          const liveTxt = `${periodLabel(pt.date)}, ${metric.liveLabel || metric.label} : ${metric.tooltipLevel(pt[metric.levelKey])}`;
+          chronoPopulateLiveStrip(liveStrip, {
+            dateText: periodLabel(pt.date),
+            isoDate: pt.date,
+            val1: metric.tooltipLevel(pt[metric.levelKey]),
+            val2: chronoSigned(pt[metric.yoyKey], "%", 1),
+            hasV2: true,
+            polarity,
+            d1Val: pt[metric.yoyKey], d1Hz: "GA",
+            d2Val: pt[subKey], d2Hz: subHz,
+            liveText: liveTxt,
+          }, true);
+          onHoverPoint?.(pt, true);
+          hitArea.setAttribute("aria-valuenow", String(idx + 1));
+          hitArea.setAttribute("aria-valuetext", liveTxt);
+          chronoSyncValuesActiveRow(mainPanel, config.chartSvgId, idx);
+        }
 
-        const indexFromPointer = (event) => {
-          const [mouseX] = d3.pointer(event, chart.node());
-          return Math.max(0, Math.min(points.length - 1, Math.round((mouseX - xScale(dates[0])) / (barStep || 1))));
-        };
+        applyHoverFn = applyHover;
+        view.updateSeriesGeometry(null);
 
-        hitArea
-          .on("pointermove", (event) => showAt(indexFromPointer(event), true))
-          .on("pointerleave", () => showAt(points.length - 1, false))
-          .on("keydown", (event) => {
-            if (event.key === "Escape") {
-              showAt(points.length - 1, false);
+        chronoGhostRegistry.set(config.chartSvgId, {
+          setGhost(row, rawGhostSeries, ghostValueKey) {
+            if (!view.isAlive()) return;
+            chronoSetFloatingGhostChip(chartShell, row);
+            if (!row || !rawGhostSeries) {
+              animator.scheduleClear(() => {
+                if (!view.isAlive()) return;
+                animator.animateTo({
+                  leftTicks: view.baseLeftTicks,
+                  leftDomain: view.baseLeftDomain,
+                  rightTicks: view.baseRightTicks,
+                  rightDomain: view.baseRightDomain,
+                }, null, 280);
+              });
               return;
             }
-            const next = event.key === "ArrowLeft" ? Math.max(0, activeIdx - 1)
-              : event.key === "ArrowRight" ? Math.min(points.length - 1, activeIdx + 1)
-              : event.key === "Home" ? 0
-              : event.key === "End" ? points.length - 1 : null;
-            if (next == null) return;
-            event.preventDefault();
-            showAt(next, true);
-          });
+            if (animator.clearTimer) {
+              clearTimeout(animator.clearTimer);
+              animator.clearTimer = null;
+            }
+            const dateMap = new Map(rawGhostSeries.map((p) => [p.date, p[ghostValueKey]]));
+            const mappedVals = points.map((p) => {
+              const v = dateMap.get(p.date);
+              return Number.isFinite(v) ? v : null;
+            });
+            const finiteVals = mappedVals.filter(Number.isFinite);
+            if (finiteVals.length < 2) return;
+            const targetScale = computeComboScale(finiteVals);
+            view.activeGhost = { row, vals: mappedVals };
+            animator.animateTo(targetScale, view.activeGhost, 320);
+          },
+        });
+
+        const indexFromEv = (ev) => {
+          const rect = svgNode.getBoundingClientRect();
+          const plotX = ((ev.clientX - rect.left) / (rect.width || 1)) * width - margin.left;
+          return Math.max(0, Math.min(n - 1, Math.round((plotX - xPad) / (xStep || 1))));
+        };
+
+        hitArea.addEventListener("pointermove", (ev) => {
+          const idx = indexFromEv(ev);
+          st.hoverIdx = idx;
+          applyHover(idx, true);
+        });
+        hitArea.addEventListener("click", (ev) => {
+          const idx = indexFromEv(ev);
+          if (st.pinnedIdx === idx) {
+            st.pinnedIdx = null;
+            st.hoverIdx = idx;
+          } else {
+            st.pinnedIdx = idx;
+            st.hoverIdx = idx;
+          }
+          applyHover(idx, true);
+        });
+        hitArea.addEventListener("focus", () => {
+          const idx = st.hoverIdx ?? (st.pinnedIdx != null ? Math.min(n - 1, st.pinnedIdx) : n - 1);
+          st.hoverIdx = idx;
+          applyHover(idx, true);
+        });
+        hitArea.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") {
+            st.pinnedIdx = null;
+            st.hoverIdx = null;
+            applyHover(null, false);
+            return;
+          }
+          const cur = st.hoverIdx ?? (n - 1);
+          const next = ev.key === "ArrowLeft" ? Math.max(0, cur - 1)
+            : ev.key === "ArrowRight" ? Math.min(n - 1, cur + 1)
+            : ev.key === "Home" ? 0
+            : ev.key === "End" ? n - 1 : null;
+          if (next == null) return;
+          ev.preventDefault();
+          st.hoverIdx = next;
+          applyHover(next, true);
+        });
+
+        if (chartShell) {
+          chartShell._chronoOnLeave = () => {
+            if (!view.isAlive()) return;
+            if (st.pinnedIdx != null) {
+              applyHover(Math.min(n - 1, st.pinnedIdx), true);
+            } else {
+              st.hoverIdx = null;
+              applyHover(null, false);
+            }
+          };
+          if (!chartShell._chronoLeaveBound) {
+            chartShell._chronoLeaveBound = true;
+            chartShell.addEventListener("pointerleave", () => chartShell._chronoOnLeave?.());
+          }
+        }
+
+        if (st.pinnedIdx != null) {
+          const pi = Math.max(0, Math.min(n - 1, st.pinnedIdx));
+          st.hoverIdx = pi;
+          applyHover(pi, true);
+        } else {
+          applyHover(null, false);
+        }
       }

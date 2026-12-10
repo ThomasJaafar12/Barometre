@@ -285,8 +285,12 @@ class GeneratedPayloadTests(unittest.TestCase):
 
         self.assertIn('<div class="topic-header-dock" role="group" aria-label="Navigation et périmètre">', html)
         self.assertIn('class="topic-header-dock-link" href="index.html"', html)
+        self.assertIn('<a data-report-link class="topic-header-dock-link', html)
         self.assertIn('href="barometre_rapport.html"', html)
         self.assertIn("Générer un PDF", html)
+        self.assertIn('<footer class="detail-bref-footer">', html)
+        self.assertIn('<nav class="bref-topic-nav" aria-label="Rubriques">', html)
+        self.assertIn("Voir en bref", html)
         self.assertIn("line-height: 1.35;", html)
 
     def test_independent_workers_map_is_last_in_employment_chapter(self) -> None:

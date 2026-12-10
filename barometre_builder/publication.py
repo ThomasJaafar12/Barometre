@@ -301,6 +301,12 @@ def validate_publication(files: dict[str, bytes], *, allow_legacy: bool = False)
     legacy = pages == LEGACY_PAGES
     styles = LEGACY_STYLES if legacy else {name: STYLES[name] for name in pages}
     scripts = {name: list(expected_scripts(name, legacy=legacy, region_map=region_map)) for name in pages}
+    if (
+        allow_legacy
+        and "barometre_bref.html" in pages
+        and manifest.get("scripts", {}).get("barometre_bref.html") == [vendor_path("d3"), APP_SCRIPTS["barometre_bref.html"]]
+    ):
+        scripts["barometre_bref.html"] = [vendor_path("d3"), APP_SCRIPTS["barometre_bref.html"]]
     if manifest.get("styles") != styles or manifest.get("scripts") != scripts:
         raise ValueError("Le manifeste contient des scripts ou styles inattendus.")
     records = manifest["files"]

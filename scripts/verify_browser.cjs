@@ -201,35 +201,39 @@ function detailScopeOption(page, label) {
 }
 
 async function checkMonthlyCards(page, scope) {
-  const container = '#indicators';
-  const cards = page.locator(container).locator('article.indicator');
+  const briefTitles = {
+    payrollEarly: 'Salaires versés ce mois-ci',
+    trar90: 'Cotisations impayées à 90 jours',
+    dpae: 'Intentions d’embauche',
+  };
+  const container = '#contenu';
+  const cards = page.locator(container).locator('article.bref-card');
   await cards.last().waitFor({ state: 'visible' });
   assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(node => node.dataset.indicator)),
     monthlyIndicators.map(({ key }) => key));
-  assert.deepEqual(await cards.locator('h3').allTextContents(), monthlyIndicators.map(({ title }) => title));
+  assert.deepEqual(await cards.locator('h2').allTextContents(),
+    monthlyIndicators.map(({ key }) => briefTitles[key]));
 
   if (scope === 'national') {
     for (const { key, period, value } of monthlyIndicators) {
       const card = page.locator(`${container} [data-indicator="${key}"]`);
-      assert.match(await card.locator('.indicator-value').innerText(), value);
-      assert.equal(await card.locator('.indicator-period').innerText(), period);
+      assert.match(await card.locator('.bref-kpi').innerText(), value);
+      assert.equal((await card.locator('.bref-period').innerText()).trim(), period);
     }
     const arrears = page.locator(`${container} [data-indicator="trar90"]`);
-    assert.match(await arrears.locator('.indicator-change').innerText(), /Baisse de 0,03\s+point sur un an/);
-    const payroll = page.locator(`${container} [data-indicator="payrollEarly"]`);
-    const dpae = page.locator(`${container} [data-indicator="dpae"]`);
-    assert.equal(await payroll.locator('.coverage-note').count(), 0);
-    assert.equal(await dpae.locator('.chart-note').textContent(), 'Niveau · milliers de déclarations.');
-    assert.match(await payroll.locator('.chart-note').textContent(), /L’axe vertical est ajusté/);
-    assert.equal((await page.locator('.site-footer').innerText()).trim(), 'Accueil');
+    assert.match(await arrears.locator('.bref-trend').innerText(), /-0,03\s+pt\s+sur un an/);
+    const footerText = await page.locator('.bref-footer').innerText();
+    assert.match(footerText, /Accueil/);
+    assert.match(footerText, /Générer un PDF/);
+    assert.match(footerText, /Voir l’analyse détaillée/);
   } else if (scope === 'mayotte') {
-    const values = await cards.locator('.indicator-value').allTextContents();
+    const values = await cards.locator('.bref-kpi').allTextContents();
     assert.equal(values[0], 'Données indisponibles');
-    assert.match(values[1], /25,28\s+%/);
+    assert.match(values[1], /25,28\s*%/);
     assert.equal(values[2], 'Données indisponibles');
   } else {
     const dpae = page.locator(`${container} [data-indicator="dpae"]`);
-    assert.equal(await dpae.locator('.indicator-period').innerText(), 'mai 2026');
+    assert.equal((await dpae.locator('.bref-period').innerText()).trim(), 'mai 2026');
   }
 }
 
@@ -714,7 +718,7 @@ async function checkPair(browser, transport, viewport, filename, origin) {
           const target = reading === 'bref' ? 'barometre_bref.html' : `barometre_${topic}.html`;
           await card.locator(`a.${reading}`).click();
           await page.waitForURL(url => url.pathname.endsWith(target));
-          const header = page.locator(`.topic-header[data-topic="${topic}"]:visible`);
+          const header = page.locator(`.topic-header[data-topic="${topic}"]:visible, .bref-header[data-topic="${topic}"]:visible`);
           await header.waitFor({ state: 'visible' });
           await page.goBack({ waitUntil: 'load' });
         }
@@ -723,13 +727,16 @@ async function checkPair(browser, transport, viewport, filename, origin) {
   } else if (filename === 'barometre_bref.html') {
     for (const code of ['national', '11', '28', '04', '06']) {
       await forBoth(pair, async page => {
-        await page.locator('#regionSelect').selectOption(code);
+        await page.locator('#territorySelect').selectOption(code);
         await checkMonthlyCards(page, code === '06' ? 'mayotte' : code === 'national' ? code : 'region');
       });
       await snapshot(pair, `${label}-${code}`, code === '06');
       await forBoth(pair, async page => {
-        const summaries = page.locator('#indicators details summary');
-        for (let i = 0; i < await summaries.count(); i++) await summaries.nth(i).click();
+        const buttons = page.locator('#contenu .bref-action-btn');
+        for (let i = 0; i < await buttons.count(); i++) {
+          const btn = buttons.nth(i);
+          if (await btn.isEnabled()) await btn.click();
+        }
       });
       await snapshot(pair, `${label}-${code}-tables`);
     }

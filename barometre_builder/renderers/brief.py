@@ -1,48 +1,75 @@
 from html import escape
-from textwrap import indent
 
-from ..dependencies import PAGE_DEPENDENCIES, script_tags
-from ..security import ERROR_NOTICE, dependency_guard, local_asset_url, script_json, secure_html
+from ..config import REPORT_PAGE
+from ..security import local_asset_url, script_json, secure_html
 from .common import read_template, render_template
-from .topic_header import render_topic_header, render_topic_header_dock
 
 
 BRIEF_TOPICS = (
-    ("chiffres", "", "Suivez les rémunérations, les impayés de cotisations et les intentions d’embauche en France et dans les régions."),
-    ("entreprises", "pcol jobs dpae trar90 delai delaiAmount", "Suivez les procédures collectives, les embauches déclarées, les impayés et les délais de paiement des entreprises."),
-    ("emploi", "payroll headcount auto", "Suivez les effectifs, les rémunérations du secteur privé et les travailleurs indépendants."),
+    {
+        "key": "chiffres",
+        "num": "01",
+        "prefix": "Les chiffres du ",
+        "highlight": "mois",
+        "short": "Chiffres du mois",
+        "detailUrl": "barometre_chiffres.html",
+        "indicatorKeys": "",
+        "desc": "Suivez les rémunérations, les impayés de cotisations et les intentions d’embauche en France et dans les régions.",
+    },
+    {
+        "key": "entreprises",
+        "num": "02",
+        "prefix": "Santé des ",
+        "highlight": "entreprises",
+        "short": "Santé des entreprises",
+        "detailUrl": "barometre_entreprises.html",
+        "indicatorKeys": "pcol jobs dpae trar90 delai delaiAmount",
+        "desc": "Suivez les procédures collectives, les embauches déclarées, les impayés et les délais de paiement des entreprises.",
+    },
+    {
+        "key": "emploi",
+        "num": "03",
+        "prefix": "Conjoncture de ",
+        "highlight": "l’emploi",
+        "short": "Conjoncture de l’emploi",
+        "detailUrl": "barometre_emploi.html",
+        "indicatorKeys": "payroll headcount auto",
+        "desc": "Suivez les effectifs, les rémunérations du secteur privé et les travailleurs indépendants.",
+    },
 )
-
-BRIEF_DOCK = render_topic_header_dock()
 
 
 def render_brief(context) -> str:
-    names = PAGE_DEPENDENCIES["barometre_bref.html"]
+    meta = context.boot["meta"]
     options = '<option value="national">France entière</option>' + "".join(
         f'<option value="{escape(region["code"], quote=True)}">{escape(region["name"])}</option>'
         for region in context.brief["regions"]
     )
-    headers = []
-    for topic, indicator_keys, description in BRIEF_TOPICS:
-        header = render_topic_header(
-            topic,
-            logo_path="Assets/logo/Urssaf.svg",
-            meta=context.boot["meta"],
-            action_html=BRIEF_DOCK,
-            description=description,
+    buttons = []
+    for index, topic in enumerate(BRIEF_TOPICS):
+        key = topic["key"]
+        active = index == 0
+        buttons.append(
+            f'<button type="button" class="bref-topic-btn{" is-active" if active else ""}" '
+            f'data-topic="{key}" data-brief-topic="{key}" data-indicator-keys="{topic["indicatorKeys"]}" '
+            f'aria-pressed="{"true" if active else "false"}">'
+            f'<span class="bref-topic-num">{topic["num"]}</span><span>{escape(topic["short"])}</span></button>'
         )
-        hidden = "" if topic == "chiffres" else " hidden"
-        headers.append(f'<div data-brief-topic="{topic}" data-indicator-keys="{indicator_keys}"{hidden}>{header}</div>')
-    chart_script = indent(read_template("indicator-charts.js").rstrip(), "  ")
+    default_topic = BRIEF_TOPICS[0]
     values = {
-        "__SHARED_CSS__": "\n".join(read_template(name) for name in ("shared.css", "topic-header.css", "indicator-charts.css")),
-        "__TOPIC_HEADERS__": "\n".join(headers),
+        "__BRIEF_CSS__": read_template("brief.css"),
+        "__LOGO_PATH__": escape(local_asset_url("Assets/logo/Urssaf.svg"), quote=True),
+        "__PUBLICATION_DATE_LABEL__": escape(meta["publicationDateLabel"]),
+        "__PUBLICATION_ISSUE_NUMBER__": escape(meta["publicationIssueNumber"]),
+        "__DEFAULT_PREFIX__": escape(default_topic["prefix"]),
+        "__DEFAULT_HIGHLIGHT__": escape(default_topic["highlight"]),
+        "__DEFAULT_DESC__": escape(default_topic["desc"]),
+        "__DEFAULT_SHORT__": escape(default_topic["short"]),
+        "__DEFAULT_DETAIL_URL__": escape(default_topic["detailUrl"], quote=True),
+        "__TOPIC_BUTTONS__": "\n            ".join(buttons),
         "__REGION_OPTIONS__": options,
-        "__LOGO_PATH__": escape(local_asset_url(context.boot["assets"]["logo"]), quote=True),
+        "__REPORT_PAGE__": escape(REPORT_PAGE, quote=True),
         "__BRIEF_JSON__": script_json(context.brief),
-        "__EXTERNAL_SCRIPTS__": script_tags(names),
-        "__DEPENDENCY_GUARD__": dependency_guard(names),
-        "__ERROR_NOTICE__": ERROR_NOTICE,
-        "__BRIEF_SCRIPT__": render_template(read_template("brief.js"), {"__INDICATOR_CHARTS__": chart_script}),
+        "__BRIEF_SCRIPT__": read_template("brief.js"),
     }
     return secure_html(render_template(read_template("brief.html"), values), "barometre_bref.html")

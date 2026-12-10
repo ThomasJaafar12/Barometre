@@ -46,7 +46,7 @@ SCRIPTS = {
 
 PAGE_DEPENDENCIES = {
     "index.html": (),
-    "barometre_bref.html": ("d3",),
+    "barometre_bref.html": (),
     "barometre_emploi.html": ("d3", "gsap", "scroll_trigger"),
     "barometre_entreprises.html": ("d3", "gsap", "scroll_trigger"),
     "barometre_chiffres.html": ("d3", "gsap", "scroll_trigger"),

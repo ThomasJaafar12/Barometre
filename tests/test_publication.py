@@ -210,6 +210,33 @@ class PublicationTransactionTests(unittest.TestCase):
                 publish_files(files, output)
             self.assertEqual(read_publication(output), self.old)
 
+    def test_publish_upgrades_v5_publication_with_legacy_d3_on_brief(self):
+        legacy_files = dict(self.new)
+        brief_html = legacy_files["barometre_bref.html"].decode("utf-8").replace(
+            '<script src="assets/js/brief.js"></script>',
+            '<script src="assets/vendor/d3.min.js"></script>\n  <script src="assets/js/brief.js"></script>',
+            1,
+        )
+        legacy_bytes = brief_html.encode("utf-8")
+        legacy_files["barometre_bref.html"] = legacy_bytes
+        manifest = json.loads(legacy_files[MANIFEST_NAME])
+        manifest["scripts"]["barometre_bref.html"] = ["assets/vendor/d3.min.js", "assets/js/brief.js"]
+        manifest["files"]["barometre_bref.html"] = {
+            "sha256": hashlib.sha256(legacy_bytes).hexdigest(),
+            "size": len(legacy_bytes),
+        }
+        legacy_files[MANIFEST_NAME] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "dist"
+            for name, data in legacy_files.items():
+                target = output / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            self.assertEqual(read_publication(output, allow_legacy=True), legacy_files)
+            publish_files(self.new, output)
+            self.assertEqual(read_publication(output), self.new)
+            self.assertNotIn("d3.min.js", (output / "barometre_bref.html").read_text(encoding="utf-8"))
+
     def test_exported_zip_can_be_extracted_and_verified_with_spaces(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(export_package, "ROOT", Path(directory)):
             output = Path(directory) / "exports/paquet avec espaces"

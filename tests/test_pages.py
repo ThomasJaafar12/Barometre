@@ -232,6 +232,17 @@ class PageSecurityTests(unittest.TestCase):
                 self.assertIn("24 juin 2026", html)
             self.assertEqual(html.count('crossorigin="anonymous"'), len(PAGE_DEPENDENCIES[name]))
 
+    def test_brief_renderer_uses_locked_variant_6a_shell_without_d3(self):
+        self.assertEqual(PAGE_DEPENDENCIES["barometre_bref.html"], ())
+        html = RENDERERS["barometre_bref.html"](example_context())
+        self.assertIn('id="territorySelect"', html)
+        self.assertIn('class="bref-topic-nav"', html)
+        self.assertIn('href="index.html"', html)
+        self.assertIn(f'href="{REPORT_PAGE}"', html)
+        self.assertIn('href="barometre_chiffres.html"', html)
+        self.assertIn('Assets/logo/Urssaf.svg', html)
+        self.assertNotIn("d3.min.js", html)
+
     def test_policy_hashes_match_every_inline_script(self):
         html = RENDERERS["barometre_bref.html"](example_context())
         policy = unescape(re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)[1])

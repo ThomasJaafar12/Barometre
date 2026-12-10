@@ -3,34 +3,59 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Les indicateurs du baromètre économique Urssaf pour la France et ses régions.">
-  <title>Baromètre économique Urssaf · En bref</title>
+  <meta name="description" content="Les indicateurs du baromètre économique Urssaf en bref pour la France et ses régions.">
+  <title>Les chiffres du mois · En bref · Urssaf</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <style>__SHARED_CSS__</style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>__BRIEF_CSS__</style>
 </head>
 <body>
-  <a class="skip-link" href="#contenu">Aller au contenu</a>
-  <div class="site-shell">
-    __TOPIC_HEADERS__
-    <main id="contenu" class="brief-main">
-      <div class="brief-toolbar">
-        <div><h2 class="brief-reading">Le baromètre en bref</h2><p class="scope-label" id="scopeLabel" aria-live="polite">France entière</p><p class="scope-note">Dix ans d’historique selon les données disponibles. Chaque indicateur affiche sa propre période de référence.</p></div>
-        <label class="region-control" for="regionSelect">Choisir un territoire<select id="regionSelect">__REGION_OPTIONS__</select></label>
-      </div>
-      __ERROR_NOTICE__
-      <noscript><p>Activez JavaScript pour consulter les indicateurs et choisir votre région.</p></noscript>
-      <div class="brief-section">
-        <div class="indicator-grid" id="indicators"></div>
-        <div class="brief-end"><p>Poursuivez votre lecture avec les cartes et les séries détaillées.</p><a class="button-link" id="briefDetailLink" href="barometre_chiffres.html">Explorer en détail <span aria-hidden="true">→</span></a></div>
-      </div>
-    </main>
-    <footer class="site-footer"><span class="logo-badge"><img src="__LOGO_PATH__" alt="Urssaf"></span><a href="index.html">Accueil</a></footer>
+  <a class="skip-link" href="#contenu">Aller au contenu principal</a>
+  <div id="srAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div class="bref-shell" id="brefRoot">
+    <div class="bref-app" id="brefApp" data-topic="chiffres">
+      <header class="bref-header" id="brefHeader" data-topic="chiffres">
+        <div class="bref-header-copy">
+          <div class="bref-eyebrow">
+            <img class="urssaf-logo-svg" src="__LOGO_PATH__" alt="Urssaf" width="199" height="55">
+            <span class="bref-kicker">Panorama économique · __PUBLICATION_DATE_LABEL__ · N°__PUBLICATION_ISSUE_NUMBER__</span>
+          </div>
+          <h1 id="brefHeading">__DEFAULT_PREFIX__<span class="topic-header-highlight">__DEFAULT_HIGHLIGHT__</span></h1>
+          <p class="bref-subtitle" id="brefSubtitle">__DEFAULT_DESC__</p>
+        </div>
+        <div class="bref-header-controls">
+          <nav class="bref-topic-nav" aria-label="Rubriques">
+            __TOPIC_BUTTONS__
+          </nav>
+          <label class="sr-only" for="territorySelect">Choisir un territoire</label>
+          <select id="territorySelect" class="bref-geo-select">__REGION_OPTIONS__</select>
+        </div>
+      </header>
+      <main id="contenu" class="bref-deck" tabindex="-1">
+        <noscript><p class="bref-noscript">Activez JavaScript pour consulter les indicateurs et choisir votre territoire.</p></noscript>
+      </main>
+      <footer class="bref-footer">
+        <div class="bref-footer-links">
+          <a class="bref-quiet-link" href="index.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg>
+            <span>Accueil</span>
+          </a>
+          <a data-report-link class="bref-quiet-link" href="__REPORT_PAGE__">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><polyline points="14 2 14 7 19 7"/><path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>
+            <span>Générer un PDF</span>
+          </a>
+        </div>
+        <div class="bref-footer-center" id="brefFooterCenter">
+          <span class="bref-edition">Panorama économique · __PUBLICATION_DATE_LABEL__ · N°__PUBLICATION_ISSUE_NUMBER__</span>
+        </div>
+        <div class="bref-footer-cta-wrap">
+          <a class="bref-cta-primary" id="brefDetailLink" href="__DEFAULT_DETAIL_URL__" aria-label="__DEFAULT_SHORT__ — Voir l’analyse détaillée">Voir l’analyse détaillée <span aria-hidden="true">→</span></a>
+        </div>
+      </footer>
+    </div>
   </div>
-  __EXTERNAL_SCRIPTS__
-  __DEPENDENCY_GUARD__
   <script>const BAROMETRE_BRIEF = __BRIEF_JSON__;</script>
   <script>__BRIEF_SCRIPT__</script>
 </body>

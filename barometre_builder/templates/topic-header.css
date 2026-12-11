@@ -117,6 +117,7 @@ body::after {
    ===================================================================== */
 .shell > .topic-header,
 .topic-header {
+  --topic-header-inset: 22px;
   position: relative;
   z-index: 40;
   flex: none;
@@ -124,7 +125,7 @@ body::after {
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid var(--bref-line-strong);
   border-radius: 18px;
-  padding: 15px 22px;
+  padding: 15px var(--topic-header-inset);
   box-shadow: 0 14px 36px rgba(11, 29, 58, 0.055);
   display: flex;
   align-items: center;
@@ -243,7 +244,6 @@ body::after {
 
 /* Harmonise #geoControl dans l'en-tête En bref */
 .topic-header .geo-control {
-  position: relative;
   justify-self: auto;
   max-width: 100%;
   font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
@@ -321,7 +321,7 @@ body::after {
 }
 
 .topic-header .geo-menu {
-  inset-inline: auto 0;
+  inset-inline: auto var(--topic-header-inset);
   top: calc(100% + 10px);
   z-index: 80;
   border-radius: 16px;
@@ -800,8 +800,9 @@ body::after {
     padding: 14px 0 28px;
   }
 
+  .shell > .topic-header,
   .topic-header {
-    padding: 15px 16px;
+    --topic-header-inset: 16px;
   }
 
   .bref-header-controls,

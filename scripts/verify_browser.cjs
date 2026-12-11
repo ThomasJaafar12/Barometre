@@ -200,6 +200,26 @@ function detailScopeOption(page, label) {
   return page.locator('#geoMenu button[role="option"]:not([data-historical-territory])').filter({ hasText: label });
 }
 
+async function checkDetailScopeMenu(page, label) {
+  await page.locator('#geoTrigger').click();
+  const layout = await page.locator('#geoMenu').evaluate(menu => {
+    const bounds = menu.getBoundingClientRect();
+    const header = menu.closest('.topic-header').getBoundingClientRect();
+    const columns = [...menu.querySelectorAll('.geo-selector-column')];
+    return {
+      withinHeader: bounds.left >= header.left - 1 && bounds.right <= header.right + 1,
+      overflow: menu.scrollWidth - menu.clientWidth,
+      clippedColumns: columns.filter(column =>
+        [column, ...column.querySelectorAll('.geo-list-container')].some(element =>
+          element.scrollWidth > element.clientWidth + 1))
+        .map(column => column.querySelector('.geo-column-title').textContent),
+    };
+  });
+  assert.ok(layout.withinHeader && layout.overflow <= 1 && !layout.clippedColumns.length,
+    `Sélecteur de territoire hors cadre : ${label} ${JSON.stringify(layout)}`);
+  await page.keyboard.press('Escape');
+}
+
 async function checkMonthlyCards(page, scope) {
   const briefTitles = {
     payrollEarly: 'Salaires versés ce mois-ci',
@@ -710,6 +730,7 @@ async function checkPair(browser, transport, viewport, filename, origin) {
   }
   const label = `${transport}-${viewport.width}-${filename.replace('.html', '')}`;
   await snapshot(pair, label, true);
+  if (detailTopic) await checkDetailScopeMenu(pair[1], label);
   if (filename === 'index.html') {
     for (const page of pair) {
       for (const topic of ['chiffres', 'entreprises', 'emploi']) {

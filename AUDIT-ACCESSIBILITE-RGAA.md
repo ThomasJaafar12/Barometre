@@ -1,124 +1,178 @@
 # Audit d’accessibilité du Baromètre territorial Urssaf
 
-**10 novembre 2026 · RGAA 4.1.2 · Version locale `1ad395a`**
+**11 décembre 2026 · RGAA 4.1.2 · Publication locale `dist/`**
 
-Les quatre pages du Baromètre ont été examinées. Les principaux obstacles concernent les deux pages détaillées : plusieurs valeurs historiques ne sont lisibles qu’au pointeur, le choix d’un territoire fait perdre le focus clavier et certains filtres débordent à 320 pixels. La synthèse propose déjà des tableaux par période et un parcours clavier des graphiques : c’est le modèle à étendre aux pages détaillées.
+La revue porte sur les six pages livrées et les trois variantes d’« En bref ». Les obstacles prioritaires touchent la sélection des départements au clavier, la lecture de leurs historiques et le rapport personnalisé. La structure et la langue des PDF testés sont absentes du catalogue. Des contrastes insuffisants subsistent sur les indicateurs, les champs de recherche et les repères de focus des nouvelles interfaces.
 
-Des non-conformités sont établies sur ce périmètre. L’évaluation reste partielle : elle ne fournit ni taux de conformité RGAA ni résultat utilisable tel quel dans une déclaration d’accessibilité.
+## Résultat quantifié
 
-## Référentiel et périmètre
+Le périmètre de publication confirmé est le paquet local `dist/`. Le taux observé sur les critères applicables tranchés est de **40,3 % (25 sur 62)**. La consolidation des 106 critères compte **25 conformes**, **37 non conformes**, **34 non applicables** et **10 à confirmer**. Avec les statuts actuels, la fourchette du taux final est de **34,7 % à 48,6 %** selon le résultat des critères restants. La grille détaille les statuts et leur justification pour chaque page. [Grille des 106 critères](GRILLE-RGAA-4.1.2.md) · [Calcul du taux selon la DINUM](https://accessibilite.numerique.gouv.fr/obligations/evaluation-conformite/#taux-de-conformite-a-la-norme)
 
-Le cadre français est fixé par l’[article 47 de la loi du 11 février 2005](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000037388867) et le [décret n° 2019-768 du 24 juillet 2019, dans sa version consolidée](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000038811937/2026-08-28). La DINUM publie les [critères et tests du RGAA 4.1.2](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/) et indique que la version 5 est en préparation. La [méthode d’évaluation](https://accessibilite.numerique.gouv.fr/obligations/evaluation-conformite/) impose de statuer sur tous les critères applicables à l’échantillon représentatif et de vérifier la restitution sur des technologies d’assistance lorsqu’un test le requiert.
+Le taux observé est provisoire. Le bureau Windows est resté verrouillé pendant la tentative de vérification avec NVDA 2026.3.2 et Firefox 153.8.0, et pendant l’ouverture de PAC 2024 version 24.4.4.0. Les deux exports du Studio, de 4 et 12 pages, ont été vérifiés avec pypdf. Leur texte est extractible et tous deux sont dépourvus de langue déclarée et de balisage structurel. [Résultats PDF](.cache/rgaa-20261211/pac-evidence.json) · [Base de référence du RGAA](https://accessibilite.numerique.gouv.fr/methode/environnement-de-test/)
 
-| Page de la publication locale | États examinés |
+## Périmètre et méthode
+
+Version source `f8b9711`. Le SHA-256 de `dist/site_manifest.json` est `8d1aa6e3ee5dc3f0bee5a39cb513443b80538ed45e8f302594055776dd25517a`. La commande `python scripts/verify_publication.py` a confirmé la correspondance avec les rendus du générateur.
+
+Essais dans Microsoft Edge 158.0.4370.45 sous Windows, sur une boucle HTTP locale. La revue combine inspection des mises en page à 1 440 et 320 pixels CSS, 50 scans page/état/largeur avec axe-core 4.10.3, tests au clavier et au pointeur, consultation de l’arbre d’accessibilité Chromium et contrôle du PDF effectivement téléchargé. Les polices distantes étaient chargées pour les captures et neutralisées pour le scan automatisé. Des essais ciblés couvrent le zoom à 200 %, les espacements de texte, les couleurs forcées et la lecture vidéo avec et sans mouvement réduit.
+
+La campagne complémentaire a testé les changements de territoire dans 57 combinaisons d’« En bref », les messages d’état des quatre historiques départementaux, l’orientation et la validation HTML avec Nu Html Checker. La restitution avec un lecteur d’écran, le passage dans PAC et les critères marqués « À confirmer » restent à compléter. Le portrait et le paysage ont été simulés dans Edge. [Critères et tests DINUM](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/) · [Méthode d’évaluation](https://accessibilite.numerique.gouv.fr/obligations/evaluation-conformite/) · [Environnement de test](https://accessibilite.numerique.gouv.fr/methode/environnement-de-test/)
+
+| Page | Éléments revus dans la publication actuelle | Résultat principal |
+| --- | --- | --- |
+| [Accueil](dist/index.html) | Bandeau et titre, cartes illustrées et textes, accès « En bref » et « En détail », Studio PDF, pied de page et accès rapide. | Les rubriques passent en colonne à 320 px et le lien d’accès rapide place le focus sur les rubriques. Aucun écart relevé sur les textes sur fonds unis contrôlés. Les fonds complexes restent à vérifier. |
+| [En bref](dist/barometre_bref.html) | Chiffres du mois, Santé des entreprises et Conjoncture de l’emploi, sélecteur, cartes d’indicateurs, courbes, tableau déplié, carrousel Entreprises et états sans série. | Le curseur et le tableau testés fonctionnent au clavier. L’infobulle se ferme au survol de sa zone et un bouton de carrousel perd le focus. |
+| [Chiffres du mois](dist/barometre_chiffres.html) | Carte, sélecteur, France entière, Île-de-France, Mayotte, panneau d’indicateurs, masse salariale, recouvrement, historique départemental et DPAE. | Le détail départemental demeure inaccessible sous forme de valeurs historiques. Le tableau principal est présent, avec des défauts de sémantique et d’ordre de tabulation. |
+| [Santé des entreprises](dist/barometre_entreprises.html) | Carte et mêmes états territoriaux, procédures collectives, DPAE, délais de paiement, recouvrement et classements. | Contraste faible de badges, historique départemental incomplet pour les aides techniques et libellés sectoriels tronqués sur petits écrans. |
+| [Conjoncture de l’emploi](dist/barometre_emploi.html) | Carte et mêmes états territoriaux, effectifs, masse salariale, composition sectorielle, indépendants, vues départementales et pause vidéo. | Perte de focus dans le graphique de composition sectorielle, aperçu comparatif réservé au pointeur et valeurs départementales non restituées. |
+| [Studio PDF](dist/barometre_rapport.html) | Configuration, préréglages et filtres, édition des sélections, aperçu, pagination et génération du rapport. | L’export est sans balisage structurel et des interactions perdent le focus. Le contour des champs de recherche est trop peu contrasté. |
+
+## Écarts confirmés et corrections
+
+### A1 — Le rapport personnalisé est exporté sans structure accessible
+
+**Priorité haute · Studio PDF · 1.1.5, 1.6.5 et 13.3.1**
+
+Dans le Studio, conserver « France entière » et « Tous secteurs », choisir « Chiffres du mois » puis télécharger. Le PDF de quatre pages contient du texte extractible. Le catalogue ne définit ni `/StructTreeRoot`, ni `/MarkInfo`, ni `/Lang`. Le rapport par défaut de douze pages présente les mêmes absences. Dans l’aperçu, les planches SVG, dont la comparaison des régions, n’ont ni rôle d’image explicite, ni titre associé, ni description détaillée. Chromium peut restituer le texte concaténé de la planche, sans la structure de titres, tableaux et séries. Aucun téléchargement accessible ni équivalent HTML complet n’a été trouvé pour la sélection personnalisée.
+
+**Correction et retest.** Fournir la même sélection dans un rapport HTML structuré accessible ou produire un PDF balisé, avec une langue, un ordre de lecture, des titres, des en-têtes de tableaux et des alternatives aux graphiques. Associer à chaque planche d’aperçu un nom et une description détaillée. Vérifier la restitution d’un export simple et d’un rapport multirégions et multisecteurs dans PAC et avec un lecteur d’écran. [Export du Studio](dist/assets/js/report.js#L5569) · [Aperçu SVG](dist/assets/js/report.js#L5854) · [Test 13.3.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#13.3.1)
+
+### A2 — Les valeurs des courbes départementales sont absentes de la restitution accessible
+
+**Priorité haute · Chiffres, Entreprises, Emploi · 1.6.5 et 7.1.1**
+
+Choisir Île-de-France, puis atteindre au clavier l’historique départemental du recouvrement, des effectifs ou des indépendants. Les flèches déplacent visuellement la période, mais les quatre curseurs contrôlés n’exposent jamais la valeur sélectionnée avec `aria-valuenow` ou `aria-valuetext`. La capsule affichant la date, la valeur et son évolution est masquée aux aides techniques. Par exemple, la capsule des effectifs affiche « T2 2023 : 1,63 M (+3,2 %/an) ». Aucun tableau d’historique équivalent n’est proposé à côté de ces courbes.
+
+**Correction et retest.** Synchroniser la valeur et le libellé du curseur dès le rendu, puis à chaque déplacement. Ajouter le tableau des périodes, séries et écarts, y compris les références régionales ou nationales. Vérifier avec le lecteur d’écran le département, la période, la valeur, l’unité et la variation. [Script du graphique départemental dans Chiffres](dist/assets/js/chiffres.js#L3671) · [Script dans Emploi](dist/assets/js/emploi.js#L5093) · [Critère 1.6](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#1.6) · [Critère 7.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#7.1)
+
+### A3 — Des interactions retirent le focus
+
+**Priorité haute · Trois détails, En bref Entreprises, Studio PDF · 7.3.1, 7.3.2 et 12.8.2**
+
+| Parcours au clavier | Résultat observé |
 | --- | --- |
-| `index.html` | Accueil, titres, lien d’accès rapide, destinations des cartes de rubrique. |
-| `barometre_bref.html` | France entière, Île-de-France, Mayotte ; curseur d’un graphique et ouverture de son tableau. |
-| `barometre_emploi.html` | Carte d’entrée, sélecteur ouvert, France entière, Île-de-France, Mayotte ; courbe des effectifs et filtres des indépendants. |
-| `barometre_entreprises.html` | Mêmes états territoriaux ; courbe des DPAE et filtres de procédures collectives. |
+| Trois détails, France entière, carte départementale, puis Flèche droite depuis Ariège (09) | Aude (11) devient la tuile active dans le code. Le focus revient à `BODY` et Entrée ne sélectionne aucun département. Reproduit sur les quatre cartes nationales, dont les deux d’Emploi. |
+| Emploi, France entière, « Composition sectorielle », puis Tab depuis le cadre du graphique | La prise de focus d’une tuile déclenche son déplacement dans le SVG. Le focus revient à `BODY`, notamment sur Commerce, Construction et Transports. |
+| En bref Entreprises, « Afficher les indicateurs 4 à 6 », puis Entrée sur grand écran | La rangée défile, le bouton d’origine disparaît et le focus revient à `BODY`. |
+| Studio PDF, onglet 02 « Chiffres du mois », puis Entrée | La planche passe de 1 à 2 sur 12 et le focus revient à `BODY`. La Flèche droite reproduit la perte depuis un onglet. |
+| Studio PDF, suppression de la puce Bretagne ou activation de « Télécharger le PDF » avec Entrée | La suppression et la génération font perdre le focus. Après téléchargement, il reste sur `BODY`. |
 
-La commande `python scripts/verify_publication.py` a confirmé que `dist/` correspond aux rendus du projet. Les essais ont porté sur le paquet servi en HTTP sur la boucle locale, dans Edge 154.0.4258.62 sur Windows, à 1 440 et 320 pixels CSS. Ils combinent inspection des sources, mesure des contrastes avec axe-core 4.10.3, essais au clavier et au pointeur, et lecture de l’arbre d’accessibilité du navigateur. Le scan couvre 15 combinaisons page/état par largeur. Les polices distantes ont été neutralisées pour stabiliser les mesures. Les scans ont été effectués avec la préférence de mouvement réduit ; la vidéo et les essais ciblés complémentaires ont aussi été vérifiés avec les réglages de mouvement par défaut. Aucun site public, lecteur d’écran ou appareil mobile physique n’a été testé. Les fichiers internes de préparation qui ne sont pas publiés dans le paquet sont hors périmètre.
+**Correction et retest.** Conserver les nœuds interactifs pendant le rendu. Dans les SVG, porter la mise en avant visuelle sur une couche distincte. Lorsqu’une commande disparaît, placer le focus sur une commande ou une destination pertinente. Associer les onglets à leur panneau et limiter leurs raccourcis au composant. Retester la sélection des départements avec les flèches et Entrée, ainsi que la reprise de Tab et Maj+Tab. [Cartes départementales](dist/assets/js/emploi.js#L2777) · [Composition sectorielle](dist/assets/js/emploi.js#L4295) · [Carrousel](dist/assets/js/brief.js#L819) · [Onglets](dist/assets/js/report.js#L5837) · [Téléchargement](dist/assets/js/report.js#L5906) · [Critère 7.3](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#7.3)
 
-## Écarts à corriger
+### A4 — L’aperçu de comparaison sectorielle est réservé au pointeur
 
-### A1 — Des valeurs historiques manquent dans les alternatives aux graphiques
+**Priorité haute · Emploi, composant partagé par les trois détails · 7.3.1**
 
-**Priorité haute · RGAA 1.6, 1.7 et 7.3 · Emploi et Entreprises**
+Dans Emploi, France entière, survoler « Commerce » dans « 5 principaux secteurs (effectifs) ». Une seconde série apparaît en gardant la série principale. Quand le même bouton reçoit le focus, aucune comparaison n’apparaît. Entrée change la série principale. Les écouteurs d’aperçu du classement partagé utilisent `pointerenter` et `pointerleave`.
 
-Choisir Île-de-France. Au survol du graphique des effectifs, le point T1 2020 indique **4,78 millions** et **−0,6 %** sur un an. Dans la courbe des DPAE, mars 2020 indique **446 554 tous contrats** et **146 712 CDI et CDD longs**, avec leurs glissements annuels. Les zones de survol ne reçoivent pas le focus et n’ont pas de commande clavier. Les tableaux détaillés observés présentent des classements sectoriels ou des types de contrat, sans reprendre l’historique des courbes par période. Le nom et la description des graphiques Entreprises identifient le sujet, mais ne donnent pas les valeurs de la série. Les courbes de masse salariale, de procédures collectives et de délais de paiement utilisent les mêmes mécanismes de rendu ; inclure chacune au retest.
+**Correction et retest.** Ajouter une commande de comparaison explicite, disponible au clavier et au toucher. Vérifier qu’elle laisse la série principale en place et que les deux séries restent identifiables dans le tableau et les annonces. [Classement sectoriel](dist/assets/js/emploi.js#L2516) · [Test 7.3.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#7.3.1)
 
-**Correction et retest.** Ajouter, au voisinage de chaque graphique, un tableau HTML par période qui se met à jour avec le territoire et les filtres. Inclure les séries, unités et variations pertinentes ; distinguer les zéros des données indisponibles. Si l’infobulle reste une fonctionnalité de lecture, offrir aussi un parcours des périodes au clavier, par exemple sur le modèle de la synthèse. Vérifier que les valeurs des deux exemples se retrouvent sans souris, dans la même unité et avec les bons filtres.
+### A5 — Les tableaux de valeurs détaillés perdent leur titre et leurs repères de ligne
 
-Sources : [courbes Emploi](barometre_builder/template_fragments/chapters/sector.js#L274), [courbes Entreprises](barometre_builder/template_fragments/chapters/quarterly.js#L169), [tableaux de la synthèse](barometre_builder/templates/brief.js#L210).
+**Priorité haute · Chiffres, Entreprises, Emploi · 5.4.1, 5.6.2 et 12.8.2**
 
-### A2 — Le sélecteur de territoire perd le focus après validation
+Après sélection de l’Île-de-France, activer « Consulter les valeurs du graphique ». Les tableaux de masse salariale mensuelle, de procédures collectives et d’effectifs ont un titre visuel « Valeurs du graphique » sans association au tableau. Chaque période qui identifie une ligne est une cellule `td`. Le volet est placé avant sa commande dans le DOM. Tab passe au lien « Données Open Data » et Maj+Tab permet de revenir vers le volet. Les en-têtes de colonnes des tableaux testés sont bien déclarés.
 
-**Priorité haute · RGAA 7.1, 12.8 · Emploi et Entreprises**
+**Correction et retest.** Associer un `caption` qui identifie l’indicateur et le territoire, utiliser un `th scope="row"` pour les périodes et placer le volet après sa commande ou déplacer le focus dans le volet à l’ouverture. Vérifier au clavier l’accès aux actions de copie, à la fermeture et aux lignes, puis écouter le rappel des en-têtes. [Construction du tableau](dist/assets/js/chiffres.js#L2231) · [Insertion du volet](dist/assets/js/chiffres.js#L2431) · [Critère 5.4](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#5.4) · [Critère 5.6](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#5.6)
 
-À l’ouverture avec Entrée, le focus reste sur le bouton ; Flèche bas ne rejoint aucune option. Tab permet d’atteindre « France entière » et Entrée valide, mais le focus revient alors à `BODY`. Le Tab suivant atteint un filtre du chapitre, sans passer par le titre du nouveau contenu. De plus, le composant déclare un rôle `listbox` avec des options imbriquées dans des listes ordinaires et y place aussi le bouton « Retour à la carte ». Axe signale les relations ARIA de ce composant à l’état ouvert. La qualité de l’annonce reste à vérifier avec un lecteur d’écran.
+### A6 — Plusieurs textes et champs manquent de contraste
 
-**Correction et retest.** Privilégier un `select` natif avec groupes d’options, et un bouton distinct pour le retour à la carte. Si le sélecteur personnalisé est conservé, corriger sa structure et gérer le focus, les flèches et Échap selon le modèle choisi. Après validation, laisser le focus sur un contrôle stable et annoncer le résultat, ou placer le focus sur le titre du contenu révélé. Tester l’ouverture, le choix d’une région, la fermeture et le retour à la carte au clavier, puis avec un lecteur d’écran. Le fait que Tab permette déjà de sélectionner une option évite de qualifier tout le sélecteur d’inutilisable au clavier.
+**Priorité haute · Chiffres, Entreprises, Emploi et Studio PDF · 3.2, 3.3.1 et 3.3.2**
 
-Source : [construction du sélecteur](barometre_builder/templates/details.js#L330) et [gestion des touches](barometre_builder/templates/details.js#L1384).
-
-### A3 — La carte et les courbes Emploi perdent leur nom accessible
-
-**Priorité haute · RGAA 1.1, test 1.1.5 · Emploi et Entreprises**
-
-L’arbre d’accessibilité d’Edge expose la carte régionale et le graphique des effectifs comme des images sans nom. Le constat touche aussi la courbe de masse salariale dans le scan du DOM. Au rendu, D3 supprime les enfants SVG, dont les éléments `title` et `desc` référencés par `aria-labelledby`. Les graphiques Entreprises reconstruisent ces éléments ; le graphique DPAE conserve ainsi son nom.
-
-**Correction et retest.** Limiter le nettoyage au groupe qui porte le dessin, ou recréer les références et leurs cibles après chaque rendu. Donner à chaque graphique un nom qui indique la mesure et son périmètre. Pour la carte, conserver un nom si elle transmet de l’information, ou la masquer aux technologies d’assistance uniquement après avoir vérifié que le sélecteur et les données adjacentes couvrent les mêmes usages. Retester après changement de territoire, de filtre et de taille de fenêtre.
-
-Sources : [nettoyage de la carte](barometre_builder/templates/details.js#L618), [rendu Emploi](barometre_builder/template_fragments/chapters/sector.js#L88), [rendu Entreprises](barometre_builder/template_fragments/chapters/quarterly.js#L26).
-
-### A4 — Des filtres sortent de la zone visible à 320 pixels
-
-**Priorité haute · RGAA 10.11, test 10.11.1 · Emploi et Entreprises**
-
-À 320 pixels CSS, ouvrir l’Île-de-France. Sur Entreprises, le groupe « Nature de procédure » occupe 234 pixels pour 523 pixels de contenu : atteindre « Liquidations » exige de défiler horizontalement à l’intérieur du groupe. Sur Emploi, le filtre des indépendants atteint 684 pixels dans une section de 286 pixels qui masque le débordement horizontal. « Chiffre d’affaires déclaré » se trouve entièrement hors de la largeur visible dans l’état initial. La largeur du document reste à 320 pixels : mesurer seulement le défilement de la page ne détecte pas le défaut.
-
-**Correction et retest.** Faire revenir les boutons à la ligne ou proposer un contrôle natif compact. Supprimer le débordement de la section à la source. Vérifier que chaque filtre est lisible et activable au toucher et au clavier à 320 pixels CSS sans déplacement latéral. Appliquer le même contrôle aux autres filtres ; évaluer séparément les éventuelles exceptions pour les tableaux et graphiques.
-
-Source : [styles mobiles des filtres](barometre_builder/templates/details.css#L4030) et [masquage du débordement](barometre_builder/templates/details.css#L4123).
-
-### A5 — Le contraste de plusieurs textes est insuffisant
-
-**Priorité haute · RGAA 3.2 · Synthèse, Emploi et Entreprises**
-
-| Texte | Couleurs mesurées | Ratio | Minimum |
+| Élément vérifié | Premier plan / fond contigu | Mesure | Minimum |
 | --- | --- | ---: | ---: |
-| Titre « Baromètre économique », détail à 1 440 px | Blanc sur `#2EBFC9` | 2,23:1 | 3:1 |
-| Date de publication, détail à 1 440 px | `#164C8E` sur `#2EBFC9` | 3,82:1 | 4,5:1 |
-| « Effectifs salariés », synthèse | Blanc sur `#0284C7` | 4,09:1 | 4,5:1 |
-| « Déclarations préalables à l’embauche », synthèse | `#78350F` sur `#F59E0B` | 4,22:1 | 4,5:1 |
-| « National » et « Actuelles », sélecteur de territoire | Blanc sur `#FF007F` et sur `#0084FF` | 3,77:1 et 3,65:1 | 4,5:1 |
+| Emploi, badge « Effectifs privés CVS » | Blanc / `#2DA8FF` | 2,58:1 | 4,5:1 |
+| Emploi, badge « Masse salariale trimestrielle CVS » | Blanc / `#E62B8A` | 4,14:1 | 4,5:1 |
+| Entreprises, badge « Procédures collectives » | Blanc / `#F43F5E` | 3,67:1 | 4,5:1 |
+| Entreprises, badge « Emplois menacés ou détruits » | Blanc / `#A78BFA` | 2,72:1 | 4,5:1 |
+| Chiffres, source « Urssaf · Masse salariale mensuelle brute » | `#6B7B92` / blanc | 4,31:1 | 4,5:1 |
+| Studio, « Tout / Aucun » dans Conjoncture emploi | `#C95416` / `#F8FAFD` | 4,22:1 | 4,5:1 |
+| Studio, contour des champs « Filtrer une région » et « Filtrer un secteur » | `#D5DFEE` / `#F8FAFD` | 1,29:1 | 3:1 |
+| Détails, fond de l’option « Auvergne-Rhône-Alpes » au focus, contour désactivé | `rgba(15,23,42,.03)` / blanc | ≈ 1,06:1 | 3:1 |
+| Studio, courbe « Brut » de l’aperçu « Saisonnalité » pour Conjoncture emploi | `#94A3B8` / blanc | 2,56:1 | 3:1 |
 
-**Correction et retest.** Corriger les couleurs dans les styles partagés pour toutes les occurrences. Mesurer les états normal, survol, focus et sélection. Mesurer aussi les textes sur photos, dégradés et vidéo, et les éléments graphiques qui portent une information : le scan automatique ne tranche pas ces cas.
+**Correction et retest.** Ajuster les couleurs des composants partagés, puis mesurer leurs états normal, survol, focus et sélection. Les contours doivent permettre de repérer la zone de saisie au repos et l’option géographique active au clavier. Vérifier aussi les données tracées, les textes sur fonds complexes et les fonds de l’aperçu. [Badges des détails](dist/assets/css/details.css#L386) · [Focus géographique](dist/assets/css/details.css#L3367) · [Champs du Studio](dist/assets/css/report.css#L419) · [Courbe de saisonnalité](dist/assets/js/report.js#L1692) · [Critère 3.2](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#3.2) · [Critère 3.3](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#3.3)
 
-### A6 — La vidéo de fond démarre en boucle sans commande
+### A7 — Des libellés se coupent à 320 pixels ou avec un espacement accru
 
-**Priorité haute · RGAA 13.8, test 13.8.1 · Emploi et Entreprises**
+**Priorité moyenne · Détails · 10.11.1 et 10.12.1**
 
-Sur Emploi, après le choix de l’Île-de-France, la vidéo visible dure **7,2 secondes**, démarre automatiquement et boucle. Deux mesures espacées d’environ 5,8 secondes montrent qu’elle continue à jouer. Elle n’a ni commandes natives ni commande de pause ou de masquage dans la page. Le script de lecture est commun aux deux pages détaillées et n’est pas conditionné par la préférence de mouvement réduit.
+À 320 pixels CSS après sélection de Provence-Alpes-Côte d’Azur, les bandes chronologiques coupent « Gliss. annuel » dans Chiffres (75 pixels de texte pour 65 disponibles) et « Procédures coll. » dans Entreprises (95 pour 82). Le document lui-même reste dans la largeur de l’écran. Dans le classement d’Emploi à 1 280 pixels, le libellé complet « Commerce, réparation d’automobiles et de motocycles » tient initialement sur deux lignes. Après application des espacements RGAA, il occupe trois lignes et la troisième est masquée. Le nom complet reste disponible au survol et dans le nom accessible.
 
-**Correction et retest.** Si la vidéo est décorative, la remplacer par une image fixe. Si elle est conservée, ajouter une commande visible et utilisable au clavier pour arrêter ou masquer le mouvement, et proposer par défaut l’image fixe en mode mouvement réduit. Vérifier aussi si les médias transmettent une information à restituer : le signal automatique sur les sous-titres ne suffit pas à établir une non-conformité multimédia pour une vidéo décorative ou sans parole.
+**Correction et retest.** Autoriser le retour à la ligne complet des identifiants de secteurs et des libellés des bandes. Vérifier les contenus à 320 pixels CSS avec le clavier et au toucher, puis avec les espacements normalisés, dont l’interligne à 1,5 et l’espacement des lettres à 0,12 em. [Libellés des bandes](dist/assets/css/details.css#L5756) · [Noms de secteur](dist/assets/css/details.css#L6605) · [Critère 10.11](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#10.11) · [Critère 10.12](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#10.12)
 
-Sources : [élément vidéo](barometre.template.html#L64) et [déclenchement de la lecture](barometre_builder/templates/details.js#L944).
+### A8 — Le repère principal des détails est masqué à l’arrivée
 
-### A7 — Les pages détaillées n’ont pas d’accès rapide au contenu
+**Priorité moyenne · Chiffres, Entreprises, Emploi · 9.2.1 et 9.1.3**
 
-**Priorité moyenne · RGAA 12.7 · Emploi et Entreprises**
+Le seul `main` est `#story`. Il est masqué dans l’état d’arrivée, alors que la carte et les indicateurs principaux sont visibles dans `#stageShell`. Le lien d’accès rapide place effectivement le focus sur cette section. Dans les panneaux détaillés, des titres visuels tels que « Masse salariale mensuelle du secteur privé » et « Déclarations préalables à l’embauche » figurent uniquement dans une balise `strong`.
 
-Les deux pages détaillées ouvrent sur les liens de navigation, l’en-tête et la carte, sans lien d’évitement. De plus, leur unique élément `main` est masqué à l’arrivée, jusqu’au choix d’un territoire. La zone principale ne couvre donc pas le parcours d’entrée. La synthèse comporte déjà un lien vers son contenu principal ; l’accueil propose un lien vers les rubriques.
+**Correction et retest.** Fournir un repère principal stable qui englobe le contenu d’entrée et les données, puis y faire aboutir l’accès rapide. Baliser les titres visuels en suivant la hiérarchie. Vérifier les titres et repères avant et après le choix d’un territoire. [Structure du détail Chiffres](dist/barometre_chiffres.html#L63) · [Critère 9.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#9.1) · [Critère 9.2](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#9.2)
 
-**Correction et retest.** Définir une zone principale stable qui contient le parcours d’entrée et les données révélées. Placer en début de page un lien visible à la prise de focus et vérifier sa destination à l’arrivée, après sélection et après retour à la carte.
+### A9 — Le sélecteur géographique mélange liste d’options et commande de retour
 
-Source : [navigation et zone de contenu du gabarit détaillé](barometre.template.html#L14).
+**Priorité moyenne · Chiffres, Entreprises, Emploi · 7.1.1**
 
-## Obligations de publication
+Entrée ouvre le sélecteur et Flèche bas laisse le focus sur le bouton d’ouverture. Tab permet d’atteindre une option. Après validation, le focus est restauré sur le sélecteur. Dans la vue territoriale, le composant `listbox` contient des listes ordinaires et un bouton « Retour à la carte » en dehors de ses options. Axe relève des relations de rôles invalides dans l’état ouvert.
 
-Le paquet local ne contient ni mention d’état sur l’accueil, ni page Accessibilité, ni lien vers une déclaration, un schéma pluriannuel ou le plan d’action de l’année. Si le Baromètre est publié comme un service autonome soumis à l’article 47, ces éléments doivent être accessibles selon les [règles de publication de la DINUM](https://accessibilite.numerique.gouv.fr/obligations/mentions-et-pages-obligatoires/). Si le Baromètre est intégré à un site Urssaf plus large, vérifier que la déclaration de ce site couvre le Baromètre et qu’elle est atteignable depuis chacune de ses pages.
+**Correction et retest.** Utiliser un `select` avec des groupes d’options et une commande de retour distincte, ou implémenter intégralement le motif ARIA retenu. Vérifier les flèches, Tab, Entrée, Échap et la restitution de l’option sélectionnée. [Construction du sélecteur](dist/assets/js/chiffres.js#L250) · [Test 7.1.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#7.1.1)
 
-Si aucun audit valide ne couvre le service, la mention prévue par le référentiel est **« Accessibilité : non conforme »**. La [déclaration d’accessibilité](https://accessibilite.numerique.gouv.fr/obligations/declaration-accessibilite/) doit notamment préciser le périmètre couvert, les contenus non accessibles, les moyens de contact pour signaler une difficulté ou demander une alternative, et les voies de recours.
+### A10 — Les messages du Studio manquent de rôle adapté
 
-## Vérifications qui restent nécessaires
+**Priorité moyenne · Studio PDF · 7.5.1 et 7.5.2**
 
-| Thème RGAA | Contrôles effectués ou à compléter |
+Le préréglage « Chiffres du mois » fait passer le résultat de 12 à 4 pages sans région de statut pour ce résultat. Puis « Tout / Aucun » sur la rubrique vide la sélection et affiche « Sélectionnez au moins un territoire, un secteur et un indicateur. » dans une région `role="status"` de priorité polie.
+
+**Correction et retest.** Annoncer le nombre de pages à la mise à jour et donner aux erreurs ou suggestions la sémantique appropriée. Vérifier l’annonce avec le focus maintenu sur le contrôle et lors de la fin de génération. [Mise à jour de l’aperçu](dist/assets/js/report.js#L5820) · [Gestion des messages](dist/assets/js/report.js#L5889) · [Critère 7.5](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#7.5)
+
+### A11 — L’infobulle d’un graphique « En bref » disparaît quand on tente de la survoler
+
+**Priorité moyenne · En bref · 10.13.2**
+
+Sur la première courbe des Chiffres du mois, survoler le point de janvier 2018 puis déplacer le pointeur jusqu’au bord supérieur de l’infobulle. Elle disparaît. Son CSS ignore les événements du pointeur et le script la ferme à la sortie du graphique interactif.
+
+**Correction et retest.** Garder l’infobulle ouverte quand le pointeur passe du point à l’infobulle. Vérifier sa fermeture au clavier et au pointeur, y compris lorsqu’elle masque une partie du tracé. [Gestion du survol](dist/assets/js/brief.js#L508) · [Styles d’infobulle](dist/assets/css/shared.css#L493) · [Test 10.13.2](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#10.13.2)
+
+### A12 — Des liens Open Data de destinations différentes portent le même nom
+
+**Priorité moyenne · Entreprises et Chiffres · 6.1**
+
+Dans Entreprises, Île-de-France, les liens « Données Open Data » ouvrent des recherches distinctes pour les procédures collectives, les DPAE et les délais de paiement. Le libellé et le contexte sémantique ne nomment pas la série correspondante. Le lien des DPAE dans Chiffres présente le même problème.
+
+**Correction et retest.** Inclure l’indicateur dans le nom de chaque lien et conserver l’intitulé visible dans le nom accessible. Parcourir la liste des liens et vérifier chaque destination. [Rendu des liens](dist/assets/js/chiffres.js#L2409) · [Critère 6.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#6.1)
+
+### A13 — La configuration du Studio ne restitue pas tous les regroupements de choix
+
+**Priorité moyenne · Studio PDF · 11.5.1**
+
+Les cases à cocher des indicateurs et options sont individuellement nommées. Les catégories d’indicateurs et le bloc « Options du rapport » reposent sur des conteneurs visuels ordinaires. L’information de regroupement qui distingue ces ensembles de cases n’est pas déclarée, alors que les sélections de territoires et de secteurs utilisent déjà des groupes identifiés.
+
+**Correction et retest.** Regrouper les choix dans des `fieldset` avec `legend` ou des groupes ARIA nommés. Vérifier la restitution de la rubrique au passage entre les ensembles de cases. [Configuration du Studio](dist/barometre_rapport.html#L107) · [Test 11.5.1](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/#11.5.1)
+
+## Vérifications transversales
+
+| Thème | Contrôles effectués et couverture résiduelle |
 | --- | --- |
-| 1. Images | Noms des SVG contrôlés dans les états cités. Examiner les alternatives de toutes les cartes, séries et illustrations, y compris les données départementales. |
-| 2. Cadres | Aucun cadre repéré dans les quatre pages locales ; vérifier le mode d’intégration en production. |
-| 3. Couleurs | Écarts mesurés sur des fonds unis. Vérifier l’information donnée par la couleur seule, notamment la variation dans les cartes et le treemap, et le contraste des tracés et indicateurs de focus. |
-| 4. Multimédia | Examiner le contenu des deux vidéos et confirmer leur caractère décoratif ou les alternatives nécessaires. |
-| 5. Tableaux | Le tableau de la synthèse ouvert pendant le test a une légende, des en-têtes de colonnes et 41 lignes de valeurs. Vérifier la restitution des en-têtes et l’accès aux lignes dans les conteneurs défilants, notamment `.table-scroll` et les classements départementaux. |
-| 6. Liens | Les liens principaux sont présents. Le lien détaillé « Les chiffres du mois » ouvre actuellement Emploi : clarifier la destination affichée ou créer la page correspondante. Vérifier tous les intitulés et destinations sur le service publié. |
-| 7. Scripts | Vérifier avec un lecteur d’écran les annonces après sélection, les filtres sectoriels, les états sans données et les rôles/états des commandes. Sur la synthèse, Flèche gauche, Début et Fin changent la période, Échap ferme l’infobulle et Entrée ouvre le tableau. |
-| 8. Éléments obligatoires | Titres de page présents et langue `fr` sur les quatre pages. Compléter les contrôles de langue et de balisage. |
-| 9. Structuration | Examiner la hiérarchie des titres : les pages détaillées ont deux H1 et les noms de blocs d’indicateurs ne remontent pas tous comme titres. Deux H1 seuls ne suffisent pas à invalider le critère. |
-| 10. Présentation | Tester zoom texte à 200 %, espacements, couleurs forcées, visibilité du focus et gestion des infobulles. Sur les deux courbes détaillées essayées, Échap ramène le focus au sélecteur sans retirer immédiatement l’état visible de l’infobulle ; vérifier les conditions d’application de 10.13, notamment si le contenu est masqué par l’infobulle et si celle-ci reste survolable. |
-| 11. Formulaires | Le sélecteur natif de la synthèse possède une étiquette. Vérifier le périmètre final des champs de saisie et leurs instructions. |
-| 12. Navigation | Parcourir tous les contrôles dans les deux sens, y compris les menus, les infobulles et le zoom du treemap. Déterminer l’applicabilité de 12.1 selon le périmètre du site : le RGAA prévoit un cas particulier pour les sites de très peu de pages. |
-| 13. Consultation | Vérifier l’orientation, les gestes de zoom et leurs alternatives simples, ainsi que l’accessibilité de tout document proposé au téléchargement en production. |
+| 1. Images | Photos de l’accueil, noms des cartes et graphiques principaux examinés sur les états testés. Les descriptions détaillées des quatre historiques départementaux sont insuffisantes. Compléter l’examen des séries et de l’aperçu SVG du Studio. |
+| 2. Cadres | Aucun cadre détecté dans le paquet. Vérifier le mode d’intégration de la version publique. |
+| 3. Couleurs | Mesures sur fonds unis et état de sélection. Les évolutions inspectées affichent un signe et/ou une flèche. Étendre la vérification des cartes, couleurs de séries, motifs, contours et fonds complexes. |
+| 4. Multimédia | En Île-de-France, lecture muette en boucle de 7,2 s. Entrée met la vidéo en pause et Espace reprend la lecture. La préférence de mouvement réduit laisse le média en pause sur une affiche. Confirmer le caractère décoratif des clips régionaux sur l’ensemble de la publication. |
+| 5. Tableaux | Tableau natif avec légende et en-têtes dans « En bref ». Défauts détaillés en A5. Vérifier aussi les autres tableaux de classement et la consultation des zones défilantes. |
+| 6. Liens | Navigation interne et accès aux rubriques actuelles contrôlés. Les noms de certains liens Open Data restent à préciser. Les destinations externes demandent une vérification sur le service publié. |
+| 7. Scripts | Tests ciblés sur les commandes, les sélecteurs, les courbes et le Studio. Compléter la restitution des noms, valeurs, états et messages avec une technologie d’assistance. |
+| 8. Éléments obligatoires | Les six pages ont des titres distincts, un doctype HTML et une langue `fr`. Compléter les tests de langue des passages et la validation complète du balisage. |
+| 9. Structuration | Titres visibles et repères principaux contrôlés. Défauts des pages détaillées en A8. |
+| 10. Présentation | À 200 % dans Edge, les commandes contrôlées restent disponibles. Le territoire peut être tronqué dans certaines cartes « En bref », mais reste lisible en entier dans le sélecteur. En couleurs forcées, les cinq pastilles de légende départementale deviennent blanches sur blanc sur les détails, alors que le SVG conserve ses couleurs. Compléter les essais sans CSS et la visibilité du focus sur tous les états. |
+| 11. Formulaires | Sélecteur natif « En bref », champs de recherche et cases du Studio vérifiés. Compléter la validation des libellés visibles persistants et des instructions sur les cas d’erreur. |
+| 12. Navigation | Liens d’accès rapide présents sur les six pages. Les détails ciblent la zone de carte. L’ordre après certaines interactions reste à corriger. L’applicabilité de 12.1 dépend du périmètre du service publié. |
+| 13. Consultation | Pause vidéo testée et absence de balisage confirmée sur l’export étudié. Compléter l’orientation, les alternatives aux gestes de zoom et l’audit des autres configurations de rapport. |
 
-Après les corrections, auditer l’URL publiée en suivant la [méthode d’échantillonnage de la DINUM](https://accessibilite.numerique.gouv.fr/obligations/evaluation-conformite/), avec les pages légales et documents accessibles au public lorsqu’ils existent. Choisir la [base de test avec technologies d’assistance](https://accessibilite.numerique.gouv.fr/methode/environnement-de-test/) selon le contexte d’usage. Reporter chaque critère applicable dans une grille avant de calculer un taux et de publier la déclaration.
+Les courbes principales retestées proposent maintenant un curseur clavier et un tableau des périodes. L’exemple de novembre « Effectifs, Île-de-France, T1 2020 » est lisible dans le tableau avec **4 783 717** et **−0,6 %**. Les trois pages détaillées disposent désormais d’un lien d’accès rapide, d’une restauration du focus après sélection géographique et d’une commande de pause.
 
-Les [mesures et résultats détaillés](.cache/rgaa-20261110/evidence.json), les [essais ciblés](.cache/rgaa-20261110/focused.json) et le [script de reproduction](.cache/rgaa-20261110/probe.py) sont disponibles dans le cache local. Le script utilise Playwright Python, Edge et axe-core 4.10.3 placé à côté de lui ; lancer `python .cache/rgaa-20261110/probe.py`, puis la même commande avec `--focused`.
+## Publication et preuves de test
+
+Le paquet contient six pages et aucune n’affiche de mention d’accessibilité ou de lien vers une déclaration. Pour un service autonome soumis à l’obligation, vérifier la mention d’état sur l’accueil et la présence d’une page Accessibilité accessible depuis toutes les pages. En cas d’intégration à un site Urssaf, vérifier que le périmètre de la déclaration couvre le Baromètre et que le chemin pour y accéder est disponible. [Mentions et pages obligatoires](https://accessibilite.numerique.gouv.fr/obligations/mentions-et-pages-obligatoires/)
+
+Les preuves locales comprennent les [résultats du scan et des essais](.cache/rgaa-20261211/evidence.json), les planches visuelles [à 1 440 px](.cache/rgaa-20261211/visuels-1440.png) et [à 320 px](.cache/rgaa-20261211/visuels-320.png), et le [PDF généré pour l’essai](.cache/rgaa-20261211/Barometre-Urssaf-chiffres-FR-TousSecteurs.pdf). Exécuter `python .cache/rgaa-20261211/probe.py` pour reproduire le scan et `python .cache/rgaa-20261211/visuals.py` pour reprendre les captures. Les données de preuve et les scripts sont dans le cache local.
+
+Les relevés complémentaires documentent [les mesures visuelles](.cache/rgaa-20261211/rgaa_visual_audit.jsonl), [les libellés tronqués](.cache/rgaa-20261211/rgaa_visual_clip.txt), [les couleurs forcées](.cache/rgaa-20261211/rgaa_visual_force.txt), [le zoom à 200 %](.cache/rgaa-20261211/rgaa_visual_zoom_real.txt) et [les variantes « En bref »](.cache/rgaa-20261211/rgaa_visual_variants.txt).
